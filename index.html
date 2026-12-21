@@ -172,6 +172,7 @@
   <header>
     <h1>מירוץ פונפונים</h1>
     <span class="sub">נחש של 130 משבצות, 9 כוסות ופונפונים בצבעים</span>
+    <button id="mute" type="button" aria-pressed="false"></button>
   </header>
 
   <section id="online" class="panel">
@@ -241,6 +242,7 @@
       <li>משבצת סימן שאלה ?: הפתעה! חוזרים אחורה 1, 2 או 3 משבצות, בהגרלה.</li>
       <li>המשבצות המיוחדות פועלות רק כשנוחתים עליהן בסוף התור.</li>
       <li>שחקני מחשב בוחרים כוס באקראי, כי תוכן הכוסות מוסתר מכולם.</li>
+      <li>יש צלילים לבחירת כוס, לצעדים, למתנה, לסימן שאלה ולניצחון. אפשר לכבות אותם בכפתור שלמעלה.</li>
       <li>משחק ברשת: אחד פותח חדר ומקבל קוד של 4 תווים, והשאר מצטרפים עם הקוד מהמכשיר שלהם. כל שחקן בוחר כוס רק בתור שלו, וכולם רואים את אותו לוח.</li>
     </ul>
   </details>
@@ -311,6 +313,53 @@
     });
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  /* ---------- sounds: short tones made with Web Audio, no sound files ---------- */
+  var actx = null, muted = sget('pp-mute') === '1';
+  function tone(f, t0, dur, type, vol, f2) {
+    var o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f, t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  function seq(notes, gap, dur, type, vol) {
+    var t = actx.currentTime;
+    notes.forEach(function (f, i) { tone(f, t + i * gap, dur, type, vol); });
+  }
+  function sfx(kind, k) {
+    if (muted) return;
+    try {
+      if (!actx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; actx = new AC(); }
+      if (actx.state === 'suspended') actx.resume();
+      var t = actx.currentTime;
+      k = k || 0;
+      if (kind === 'cup') { tone(260, t, 0.14, 'triangle', 0.25, 620); tone(1200, t + 0.12, 0.18, 'sine', 0.12); }
+      else if (kind === 'step') tone(480 + (k % 8) * 45, t, 0.07, 'square', 0.05);
+      else if (kind === 'gift') seq([523, 659, 784, 1047], 0.09, 0.2, 'triangle', 0.2);
+      else if (kind === 'up') tone(780 + k * 70, t, 0.12, 'sine', 0.16);
+      else if (kind === 'q') tone(620, t, 0.55, 'sawtooth', 0.07, 160);
+      else if (kind === 'down') tone(420 - k * 45, t, 0.12, 'triangle', 0.16);
+      else if (kind === 'fail') { tone(330, t, 0.2, 'triangle', 0.15); tone(247, t + 0.18, 0.35, 'triangle', 0.15); }
+      else if (kind === 'win') seq([523, 659, 784, 1047, 784, 1047, 1319], 0.13, 0.28, 'triangle', 0.22);
+    } catch (e) {}
+  }
+  function renderMute() {
+    var b = $('mute');
+    b.textContent = muted ? '🔇 צלילים כבויים' : '🔊 צלילים פועלים';
+    b.setAttribute('aria-pressed', muted ? 'true' : 'false');
+  }
+  renderMute();
+  $('mute').addEventListener('click', function () {
+    muted = !muted;
+    sset('pp-mute', muted ? '1' : '0');
+    renderMute();
+    if (!muted) sfx('cup');
+  });
 
   /* ---------- setup ---------- */
   function readSetup() {
@@ -392,6 +441,7 @@
     if (t.steps === 0) msg = p.name + ' בחר כוס. אין בה פונפונים בצבע שלו או ורודים.';
     else msg = p.name + ' בחר כוס. רגילים: ' + t.reg + ', גדולים: ' + t.big + ' (3 כל אחד). סה״כ ' + t.steps + ' צעדים.';
     render();
+    sfx('cup');
     var g = gid;
     sleep(1500).then(function () {
       if (g !== gid) return;
@@ -420,10 +470,12 @@
     if (!bonus) return true;
     msg = note || (bonus > 0 ? p.name + ' עשה את המשימה!' : p.name + ' נחת על סימן שאלה!');
     statusEl.textContent = msg;
+    sfx(bonus > 0 ? 'gift' : 'q');
     await sleep(600);
     if (!alive()) return false;
     for (var k = 0; k < Math.abs(bonus); k++) {
       p.pos += bonus > 0 ? 1 : -1;
+      sfx(bonus > 0 ? 'up' : 'down', k);
       renderPlayers();
       renderBoard();
       await sleep(200);
@@ -445,6 +497,7 @@
       if (dir === 1 && p.pos === FINISH) dir = -1;
       if (dir === -1) back++;
       p.pos += dir;
+      sfx('step', s);
       renderPlayers();
       renderBoard();
       await sleep(170);
@@ -456,6 +509,7 @@
       phase = 'task';
       msg = p.name + ' נחת על מתנה! 🎁';
       render();
+      sfx('gift');
       scrollToPos(p.pos);
       if (p.type === 'computer') {
         await sleep(2400);
@@ -475,6 +529,7 @@
     if (p.pos === FINISH) {
       phase = 'win';
       render();
+      sfx('win');
       return;
     }
     phase = 'after';
@@ -493,6 +548,7 @@
     phase = 'moving';
     render();
     var n = task ? task.n : 0;
+    if (!ok) sfx('fail');
     if (!(await slide(p, ok ? n : 0, function () { return g === gid; }))) return;
     finishLocal(p, giftMsg(p.name, ok, p.pos, n), g);
   }
@@ -945,6 +1001,7 @@
           phase = 'reveal';
           msg = String(mv.reveal || '');
           render();
+          sfx('cup');
           await sleep(1500);
           if (tok !== animTok) return;
           phase = 'moving';
@@ -952,6 +1009,7 @@
           for (var s = 0; s < steps; s++) {
             if (dir === 1 && p.pos === FINISH) dir = -1;
             p.pos += dir;
+            sfx('step', s);
             renderPlayers();
             renderBoard();
             await sleep(170);
@@ -962,21 +1020,24 @@
           render();
         }
         var bonus = Math.max(-7, Math.min(7, Math.round(Number(mv.bonus) || 0)));
+        if (mv.noReveal && !bonus) sfx('fail');
         if (!(await slide(p, bonus, function () { return tok === animTok; }))) return;
         p.pos = final;
-        finishShow(g);
+        finishShow(g, true);
       })();
     } else {
       finishShow(g);
     }
   }
 
-  function finishShow(g) {
+  function finishShow(g, animated) {
     phase = g.phase === 'win' ? 'win' : g.phase === 'after' ? 'after' : g.phase === 'task' ? 'task' : 'pick';
     if (phase === 'task') task = { t: String((g.move && g.move.task) || '').slice(0, 120), n: Math.max(1, Math.min(7, Math.round(Number(g.move && g.move.taskSteps) || 1))) };
     if (phase === 'pick') msg = isMine(cur) ? 'תורך! ' + players[cur].name + ', בחר כוס.' : players[cur].name + ' בוחר כוס…';
     else msg = String(g.msg || '');
     render();
+    if (animated && phase === 'task') sfx('gift');
+    if (animated && phase === 'win') sfx('win');
     if (phase !== 'pick') scrollToPos(players[cur].pos);
   }
 
