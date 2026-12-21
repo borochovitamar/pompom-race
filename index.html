@@ -219,11 +219,12 @@
     <div id="taskBox" class="taskbox" hidden>
       <div class="tk-title">🎁 משימת מתנה</div>
       <div id="taskText" class="tk-text"></div>
-      <div id="taskBtns" class="top"><button id="taskDone" class="primary" type="button">עשיתי! 3 צעדים קדימה</button><button id="taskSkip" type="button">לא הצלחתי</button></div>
+      <div id="taskLevel"></div>
+      <div id="taskBtns" class="top"><button id="taskDone" class="primary" type="button">עשיתי!</button><button id="taskSkip" type="button">לא הצלחתי</button></div>
       <div id="taskWait"></div>
     </div>
     <div id="cups" class="cups"></div>
-    <div class="legend"><span class="lg gift">🎁 מתנה: עושים משימה, ואם הצלחתם קדימה 3</span><span class="lg q"><b>?</b> סימן שאלה: חוזרים אחורה 1 עד 3</span></div>
+    <div class="legend"><span class="lg gift">🎁 מתנה: עושים משימה, ואם הצלחתם קדימה 1 עד 7</span><span class="lg q"><b>?</b> סימן שאלה: חוזרים אחורה 1 עד 3</span></div>
     <div id="board" class="board" aria-label="לוח המשחק"></div>
     <div id="startbar" class="startbar"></div>
   </section>
@@ -236,7 +237,7 @@
       <li>כל פונפון רגיל בצבע של השחקן שווה צעד אחד. כל פונפון גדול בצבע שלו שווה 3 צעדים.</li>
       <li>פונפון ורוד הוא ג'וקר וסופר לכל השחקנים, בגודל רגיל או גדול.</li>
       <li>צריך להגיע לסוף בדיוק. אם נשארו צעדים אחרי משבצת 65, החייל חוזר אחורה את מה שנשאר.</li>
-      <li>משבצת מתנה 🎁: מקבלים משימה קטנה. מי שעושה אותה מתקדם 3 משבצות, ומי שלא נשאר במקום.</li>
+      <li>משבצת מתנה 🎁: מקבלים משימה. ככל שהמשימה קשה יותר הפרס גדול יותר, מ־1 עד 7 משבצות קדימה. מי שלא עושה אותה נשאר במקום.</li>
       <li>משבצת סימן שאלה ?: הפתעה! חוזרים אחורה 1, 2 או 3 משבצות, בהגרלה.</li>
       <li>המשבצות המיוחדות פועלות רק כשנוחתים עליהן בסוף התור.</li>
       <li>שחקני מחשב בוחרים כוס באקראי, כי תוכן הכוסות מוסתר מכולם.</li>
@@ -269,15 +270,17 @@
   var JOKER_WEIGHT = 0.6;
   /* Special squares: land on one to jump forward (reward) or slide back (penalty). */
   var SPECIAL = { 7: 'gift', 17: 'gift', 27: 'gift', 37: 'gift', 47: 'gift', 57: 'gift', 12: 'q', 22: 'q', 32: 'q', 42: 'q', 52: 'q', 62: 'q' };
-  var GIFT = 3;
+  /* Gift tasks: [task, steps forward when done]. Harder task = bigger reward (1 to 7). */
   var TASKS = [
-    'לקפוץ 5 פעמים במקום', 'לעמוד על רגל אחת ולספור עד 10', 'לספור אחורה מ־10 עד 0',
-    'לעשות לכולם פרצוף מצחיק', 'לחקות קול של חיה, והשאר מנחשים איזו', 'למחוא כפיים 10 פעמים מהר',
-    'להגיד 3 מילים שמתחילות באות מ', 'להגיד את שמות כל המשתתפים מהר', 'לשיר שורה משיר שכולם מכירים',
-    'להגיד 3 דברים בצבע ירוק', 'לגעת באצבעות הרגליים 5 פעמים', 'לספר בדיחה קצרה',
-    'להגיד 3 חיות שחיות בים', 'לסובב את הידיים כמו טחנת רוח 10 פעמים', 'להגיד את האותיות מ־א עד ט'
+    ['למחוא כפיים 5 פעמים', 1], ['לעשות לכולם פרצוף מצחיק', 1],
+    ['לקפוץ 5 פעמים במקום', 2], ['להגיד 3 דברים בצבע ירוק', 2], ['לספור אחורה מ־10 עד 0', 2],
+    ['לעמוד על רגל אחת ולספור עד 10', 3], ['לחקות קול של חיה, והשאר מנחשים איזו', 3], ['להגיד 3 חיות שחיות בים', 3],
+    ['להגיד 5 מילים שמתחילות באות מ', 4], ['לגעת באצבעות הרגליים 10 פעמים', 4], ['להגיד את השמות של כל המשתתפים מהר ובלי לטעות', 4],
+    ['לשיר בית שלם משיר שכולם מכירים', 5], ['לספר בדיחה ולהצחיק לפחות שחקן אחד', 5],
+    ['לעמוד על רגל אחת עם עיניים עצומות ולספור עד 15', 6], ['להגיד את כל האותיות מ־א עד ת בלי לטעות', 6],
+    ['להגיד את כל האותיות מהסוף להתחלה, מ־ת עד א', 7], ['לעשות 10 קפיצות פיסוק ברצף בלי להפסיק', 7]
   ];
-  var task = '';
+  var task = null; /* { t: text, n: steps } while a gift task is open */
   var CUP_SVG = '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M19 8h22l11 42H8z" fill="var(--cup)"/><path d="M19 8h22l1.5 6h-25z" fill="var(--cup-hi)"/><rect x="6" y="50" width="48" height="5" rx="2.5" fill="var(--cup-edge)"/></svg>';
 
   var mq = window.matchMedia('(min-width: 720px)');
@@ -401,13 +404,14 @@
     if (bonus < 0) m += ' סימן שאלה! חוזר ' + (-bonus) + ' אחורה למשבצת ' + pos + '.';
     return m;
   }
-  function giftMsg(name, ok, pos) {
-    return ok ? name + ' עשה את המשימה וקיבל ' + GIFT + ' צעדים קדימה. עכשיו במשבצת ' + pos + '.'
+  function giftMsg(name, ok, pos, n) {
+    return ok ? name + ' עשה את המשימה וקיבל ' + n + (n === 1 ? ' צעד' : ' צעדים') + ' קדימה. עכשיו במשבצת ' + pos + '.'
       : name + ' לא עשה את המשימה ונשאר במשבצת ' + pos + '.';
   }
   function specialAt(pos, steps) { return steps > 0 ? (SPECIAL[pos] || '') : ''; }
   function qBack() { return -(1 + Math.floor(Math.random() * 3)); }
-  function randTask() { return TASKS[Math.floor(Math.random() * TASKS.length)]; }
+  function randTask() { var x = TASKS[Math.floor(Math.random() * TASKS.length)]; return { t: x[0], n: x[1] }; }
+  function stepsWord(n) { return n === 1 ? 'צעד אחד' : n + ' צעדים'; }
   /* Animate the jump or slide of a special square; returns false if the game moved on meanwhile. */
   async function slide(p, bonus, alive, note) {
     if (!bonus) return true;
@@ -485,8 +489,9 @@
     var p = players[cur], g = gid;
     phase = 'moving';
     render();
-    if (!(await slide(p, ok ? GIFT : 0, function () { return g === gid; }))) return;
-    finishLocal(p, giftMsg(p.name, ok, p.pos), g);
+    var n = task ? task.n : 0;
+    if (!(await slide(p, ok ? n : 0, function () { return g === gid; }))) return;
+    finishLocal(p, giftMsg(p.name, ok, p.pos, n), g);
   }
 
   function nextTurn() {
@@ -675,7 +680,10 @@
     $('taskBox').hidden = phase !== 'task';
     if (phase === 'task') {
       var tp = players[cur];
-      $('taskText').textContent = tp.name + ': ' + task;
+      var tn = task ? task.n : 0;
+      $('taskText').textContent = tp.name + ': ' + (task ? task.t : '');
+      $('taskLevel').textContent = 'קושי ' + '★'.repeat(tn) + '☆'.repeat(Math.max(0, 7 - tn)) + '  ·  פרס: ' + stepsWord(tn) + ' קדימה';
+      $('taskDone').textContent = 'עשיתי! ' + stepsWord(tn) + ' קדימה';
       $('taskBtns').hidden = !isMine(cur);
       $('taskWait').textContent = isMine(cur) ? '' : tp.type === 'computer' ? 'המחשב עושה את המשימה…' : 'מחכים ש' + tp.name + ' יעשה את המשימה…';
     }
@@ -941,7 +949,7 @@
           phase = 'moving';
           render();
         }
-        var bonus = Math.max(-5, Math.min(5, Math.round(Number(mv.bonus) || 0)));
+        var bonus = Math.max(-7, Math.min(7, Math.round(Number(mv.bonus) || 0)));
         if (!(await slide(p, bonus, function () { return tok === animTok; }))) return;
         p.pos = final;
         finishShow(g);
@@ -953,7 +961,7 @@
 
   function finishShow(g) {
     phase = g.phase === 'win' ? 'win' : g.phase === 'after' ? 'after' : g.phase === 'task' ? 'task' : 'pick';
-    if (phase === 'task') task = String((g.move && g.move.task) || '').slice(0, 120);
+    if (phase === 'task') task = { t: String((g.move && g.move.task) || '').slice(0, 120), n: Math.max(1, Math.min(7, Math.round(Number(g.move && g.move.taskSteps) || 1))) };
     if (phase === 'pick') msg = isMine(cur) ? 'תורך! ' + players[cur].name + ', בחר כוס.' : players[cur].name + ' בוחר כוס…';
     else msg = String(g.msg || '');
     render();
@@ -977,13 +985,14 @@
     var landed = pos, kind = specialAt(landed, t.steps);
     var bonus = kind === 'q' ? qBack() : 0;
     pos = clampPos(landed + bonus);
-    var end = kind === 'gift' ? p.name + ' נחת על מתנה! 🎁' : moveMsg(p.name, t.steps, back, landed, bonus, pos);
+    var gt = kind === 'gift' ? randTask() : null;
+    var end = gt ? p.name + ' נחת על מתנה! 🎁' : moveMsg(p.name, t.steps, back, landed, bonus, pos);
     var ps = (Array.isArray(g.players) ? g.players : []).map(function (x) { return Object.assign({}, x); });
     ps[cur].pos = pos;
     var seq = (Number(g.seq) || 0) + 1;
     var ng = Object.assign({}, g, {
-      players: ps, phase: pos === FINISH ? 'win' : kind === 'gift' ? 'task' : 'after', status: pos === FINISH ? 'done' : 'playing', seq: seq, msg: end,
-      move: { seq: seq, picked: i, from: p.pos, steps: t.steps, bonus: bonus, task: kind === 'gift' ? randTask() : '', reveal: reveal, cups: cs.map(function (a) { return { p: a }; }) }
+      players: ps, phase: pos === FINISH ? 'win' : gt ? 'task' : 'after', status: pos === FINISH ? 'done' : 'playing', seq: seq, msg: end,
+      move: { seq: seq, picked: i, from: p.pos, steps: t.steps, bonus: bonus, task: gt ? gt.t : '', taskSteps: gt ? gt.n : 0, reveal: reveal, cups: cs.map(function (a) { return { p: a }; }) }
     });
     try { await gameRef(online.code).set(ng); }
     catch (e) { phase = 'pick'; render(); statusEl.textContent = 'לא הצלחתי לשמור את הבחירה. ' + writeHint(e); }
@@ -992,13 +1001,14 @@
   async function onlineTask(ok) {
     var g = online && online.g;
     if (!g || g.phase !== 'task' || !isMine(cur)) return;
-    var landed = players[cur].pos, bonus = ok ? GIFT : 0, pos = clampPos(landed + bonus);
+    var n = task ? task.n : 0;
+    var landed = players[cur].pos, bonus = ok ? n : 0, pos = clampPos(landed + bonus);
     var ps = (Array.isArray(g.players) ? g.players : []).map(function (x) { return Object.assign({}, x); });
     ps[cur].pos = pos;
     var seq = (Number(g.seq) || 0) + 1;
     var ng = Object.assign({}, g, {
-      players: ps, phase: 'after', seq: seq, msg: giftMsg(players[cur].name, ok, pos),
-      move: Object.assign({}, g.move || {}, { seq: seq, from: landed, steps: 0, bonus: bonus, task: '', noReveal: true })
+      players: ps, phase: 'after', seq: seq, msg: giftMsg(players[cur].name, ok, pos, n),
+      move: Object.assign({}, g.move || {}, { seq: seq, from: landed, steps: 0, bonus: bonus, task: '', taskSteps: 0, noReveal: true })
     });
     $('taskBtns').hidden = true;
     try { await gameRef(online.code).set(ng); }
