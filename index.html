@@ -338,7 +338,7 @@
   function makeCups() {
     var out = [];
     for (var i = 0; i < CUPS; i++) {
-      var n = 3 + Math.floor(Math.random() * (2 * players.length + 3));
+      var n = 2 + Math.floor(Math.random() * (players.length + 3));
       var arr = [];
       for (var j = 0; j < n; j++) arr.push({ c: pickColor(), big: Math.random() < BIG_CHANCE });
       out.push(arr);
