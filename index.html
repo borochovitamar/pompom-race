@@ -18,6 +18,8 @@
     --scale-b: #d3ecbc;
     --scale-num: #35552d;
     --tongue: #d7263d;
+    --good: #8ed8ff;
+    --bad: #ffa3a3;
     --bg: #eef1f6;
     --fg: #1b2333;
     --muted: #58637a;
@@ -57,6 +59,8 @@
       --scale-a: #20402a;
       --scale-b: #2b5236;
       --scale-num: #c3e2b9;
+      --good: #1f5f86;
+      --bad: #7d2c2c;
       color-scheme: dark;
     }
   }
@@ -133,6 +137,8 @@
   .sc { fill: var(--scale-a); stroke: var(--snake-edge); stroke-width: 2; }
   .sc.b { fill: var(--scale-b); }
   .sc.fin { fill: var(--fin); }
+  .sc.good { fill: var(--good); }
+  .sc.bad { fill: var(--bad); }
   .snum { fill: var(--scale-num); font-family: var(--font-body); font-weight: 700; text-anchor: middle; dominant-baseline: central; }
   .spawn circle { fill: var(--k); stroke: #ffffff; stroke-width: 3; }
   .spawn.me circle { stroke: var(--accent); stroke-width: 5; }
@@ -212,6 +218,7 @@
       <li>כל פונפון רגיל בצבע של השחקן שווה צעד אחד. כל פונפון גדול בצבע שלו שווה 3 צעדים.</li>
       <li>פונפון ורוד הוא ג'וקר וסופר לכל השחקנים, בגודל רגיל או גדול.</li>
       <li>צריך להגיע לסוף בדיוק. אם נשארו צעדים אחרי משבצת 65, החייל חוזר אחורה את מה שנשאר.</li>
+      <li>משבצות פרס (כחולות, ★) מקפיצות 3 משבצות קדימה. משבצות עונש (אדומות, ▼) מחליקות 3 משבצות אחורה. הן פועלות רק כשנוחתים עליהן בסוף התור.</li>
       <li>שחקני מחשב בוחרים כוס באקראי, כי תוכן הכוסות מוסתר מכולם.</li>
       <li>משחק ברשת: אחד פותח חדר ומקבל קוד של 4 תווים, והשאר מצטרפים עם הקוד מהמכשיר שלהם. כל שחקן בוחר כוס רק בתור שלו, וכולם רואים את אותו לוח.</li>
     </ul>
@@ -238,6 +245,8 @@
   var CUPS = 9;
   var BIG_CHANCE = 0.22;
   var JOKER_WEIGHT = 0.6;
+  /* Special squares: land on one to jump forward (reward) or slide back (penalty). */
+  var SPECIAL = { 7: 3, 17: 3, 27: 3, 37: 3, 47: 3, 57: 3, 12: -3, 22: -3, 32: -3, 42: -3, 52: -3, 62: -3 };
   var CUP_SVG = '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M19 8h22l11 42H8z" fill="var(--cup)"/><path d="M19 8h22l1.5 6h-25z" fill="var(--cup-hi)"/><rect x="6" y="50" width="48" height="5" rx="2.5" fill="var(--cup-edge)"/></svg>';
 
   var mq = window.matchMedia('(min-width: 720px)');
@@ -352,6 +361,33 @@
     });
   }
 
+  function moveMsg(name, steps, back, landed, bonus, pos) {
+    if (pos === FINISH) return name + ' ניצח!';
+    var m = steps === 0 ? name + ' נשאר במקום.'
+      : back ? name + ' הגיע לסוף וחזר ' + back + ' צעדים אחורה, למשבצת ' + landed + '.'
+      : name + ' התקדם למשבצת ' + landed + '.';
+    if (bonus > 0) m += ' משבצת פרס! קופץ ' + bonus + ' קדימה למשבצת ' + pos + '.';
+    else if (bonus < 0) m += ' משבצת עונש! מחליק ' + (-bonus) + ' אחורה למשבצת ' + pos + '.';
+    return m;
+  }
+  function bonusAt(pos, steps) { return steps > 0 ? (SPECIAL[pos] || 0) : 0; }
+  /* Animate the jump or slide of a special square; returns false if the game moved on meanwhile. */
+  async function slide(p, bonus, alive) {
+    if (!bonus) return true;
+    msg = bonus > 0 ? p.name + ' נחת על משבצת פרס!' : p.name + ' נחת על משבצת עונש!';
+    statusEl.textContent = msg;
+    await sleep(600);
+    if (!alive()) return false;
+    for (var k = 0; k < Math.abs(bonus); k++) {
+      p.pos += bonus > 0 ? 1 : -1;
+      renderPlayers();
+      renderBoard();
+      await sleep(200);
+      if (!alive()) return false;
+    }
+    return true;
+  }
+
   function scrollToPos(pos) {
     var el = pos === 0 ? startEl : boardEl.querySelector('[data-n="' + pos + '"]');
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: reduce.matches ? 'auto' : 'smooth' });
@@ -370,16 +406,15 @@
       await sleep(170);
       if (g !== gid) return;
     }
+    var landed = p.pos, bonus = bonusAt(landed, steps);
+    if (!(await slide(p, bonus, function () { return g === gid; }))) return;
     scrollToPos(p.pos);
+    msg = moveMsg(p.name, steps, back, landed, bonus, p.pos);
     if (p.pos === FINISH) {
       phase = 'win';
-      msg = p.name + ' ניצח!';
       render();
       return;
     }
-    if (steps === 0) msg = p.name + ' נשאר במקום.';
-    else if (back) msg = p.name + ' הגיע לסוף וחזר ' + back + ' צעדים אחורה. עכשיו במשבצת ' + p.pos + '.';
-    else msg = p.name + ' עכשיו במשבצת ' + p.pos + '.';
     phase = 'after';
     render();
     if (p.type === 'computer') {
@@ -519,8 +554,12 @@
     var h = '<svg viewBox="0 0 ' + G.W + ' ' + G.H + '" role="img" aria-label="מסלול בצורת נחש, מהזנב (התחלה) עד הראש (משבצת 65)">' + G.st;
     for (var n = 1; n <= FINISH; n++) {
       var c = G.cells[n], list = at[n] || [];
-      h += '<g data-n="' + n + '"><circle class="sc' + (n % 2 ? '' : ' b') + (n === FINISH ? ' fin' : '') + '" cx="' + f1(c.x) + '" cy="' + f1(c.y) + '" r="' + f1(r) + '"/>';
-      if (n === FINISH) {
+      var sp = SPECIAL[n] || 0;
+      h += '<g data-n="' + n + '"><circle class="sc' + (n % 2 ? '' : ' b') + (n === FINISH ? ' fin' : '') + (sp > 0 ? ' good' : sp < 0 ? ' bad' : '') + '" cx="' + f1(c.x) + '" cy="' + f1(c.y) + '" r="' + f1(r) + '"/>';
+      if (sp) {
+        h += '<text class="snum" x="' + f1(c.x) + '" y="' + f1(c.y - r * 0.2) + '" font-size="' + f1(r * 0.56) + '">' + n + '</text>' +
+          '<text class="snum" x="' + f1(c.x) + '" y="' + f1(c.y + r * 0.42) + '" font-size="' + f1(r * 0.42) + '">' + (sp > 0 ? '★+' + sp : '▼' + (-sp)) + '</text>';
+      } else if (n === FINISH) {
         h += '<text class="snum" x="' + f1(c.x) + '" y="' + f1(c.y - r * 0.18) + '" font-size="' + f1(r * 0.62) + '">' + n + '</text>' +
           '<text class="snum" x="' + f1(c.x) + '" y="' + f1(c.y + r * 0.45) + '" font-size="' + f1(r * 0.36) + '">סיום</text>';
       } else {
@@ -536,7 +575,8 @@
       h += '</g>';
     }
     boardEl.innerHTML = h + '</svg>';
-    startEl.innerHTML = '<span class="slabel">התחלה (זנב הנחש)</span>' + (at[0] || []).map(pawnHtml).join('');
+    startEl.innerHTML = '<span class="slabel">התחלה (זנב הנחש)</span>' + (at[0] || []).map(pawnHtml).join('') +
+      '<span class="sub" style="margin-inline-start:auto">כחול ★ = פרס, קפיצה 3 קדימה · אדום ▼ = עונש, החלקה 3 אחורה</span>';
   }
 
   function isMine(i) {
@@ -811,6 +851,8 @@
           await sleep(170);
           if (tok !== animTok) return;
         }
+        var bonus = Math.max(-5, Math.min(5, Math.round(Number(mv.bonus) || 0)));
+        if (!(await slide(p, bonus, function () { return tok === animTok; }))) return;
         p.pos = final;
         finishShow(g);
       });
@@ -841,16 +883,15 @@
       if (dir === -1) back++;
       pos += dir;
     }
-    var end = pos === FINISH ? p.name + ' ניצח!'
-      : t.steps === 0 ? p.name + ' נשאר במקום.'
-      : back ? p.name + ' הגיע לסוף וחזר ' + back + ' צעדים אחורה. עכשיו במשבצת ' + pos + '.'
-      : p.name + ' עכשיו במשבצת ' + pos + '.';
+    var landed = pos, bonus = bonusAt(landed, t.steps);
+    pos = clampPos(landed + bonus);
+    var end = moveMsg(p.name, t.steps, back, landed, bonus, pos);
     var ps = (Array.isArray(g.players) ? g.players : []).map(function (x) { return Object.assign({}, x); });
     ps[cur].pos = pos;
     var seq = (Number(g.seq) || 0) + 1;
     var ng = Object.assign({}, g, {
       players: ps, phase: pos === FINISH ? 'win' : 'after', status: pos === FINISH ? 'done' : 'playing', seq: seq, msg: end,
-      move: { seq: seq, picked: i, from: p.pos, steps: t.steps, reveal: reveal, cups: cs.map(function (a) { return { p: a }; }) }
+      move: { seq: seq, picked: i, from: p.pos, steps: t.steps, bonus: bonus, reveal: reveal, cups: cs.map(function (a) { return { p: a }; }) }
     });
     try { await gameRef(online.code).set(ng); }
     catch (e) { phase = 'pick'; render(); statusEl.textContent = 'לא הצלחתי לשמור את הבחירה. ' + writeHint(e); }
