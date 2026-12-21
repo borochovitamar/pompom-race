@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>מירוץ פונפונים</title>
-<meta name="description" content="משחק לוח בעברית לשניים עד ארבעה שחקנים: נחש של 65 משבצות, 9 כוסות ופונפונים בצבעים. אפשר לשחק על מכשיר אחד או ברשת, כל אחד מהמכשיר שלו.">
+<meta name="description" content="משחק לוח בעברית לשניים עד חמישה שחקנים: נחש של 65 משבצות, 9 כוסות ופונפונים בצבעים. אפשר לשחק על מכשיר אחד או ברשת, כל אחד מהמכשיר שלו.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%2363b05c'/%3E%3Ccircle cx='24' cy='26' r='6' fill='%23fff'/%3E%3Ccircle cx='40' cy='26' r='6' fill='%23fff'/%3E%3Ccircle cx='25' cy='27' r='3'/%3E%3Ccircle cx='41' cy='27' r='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Rubik:wght@600&display=swap">
 <style>
@@ -36,6 +36,7 @@
     --c-blue: #3a7de8;
     --c-green: #2b9d4c;
     --c-yellow: #f4bd0b;
+    --c-purple: #8a4fd8;
     --c-pink: #ff82c3;
     --font-body: "Heebo", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
     --font-display: "Rubik", "Heebo", system-ui, sans-serif;
@@ -101,6 +102,7 @@
   .k-blue { --k: var(--c-blue); --kt: #ffffff; }
   .k-green { --k: var(--c-green); --kt: #ffffff; }
   .k-yellow { --k: var(--c-yellow); --kt: #2b2200; }
+  .k-purple { --k: var(--c-purple); --kt: #ffffff; }
   .k-pink { --k: var(--c-pink); --kt: #4a0d2e; }
   .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--k); display: inline-block; flex: none; }
   .top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -183,6 +185,7 @@
         <option value="2" selected>2</option>
         <option value="3">3</option>
         <option value="4">4</option>
+        <option value="5">5</option>
       </select>
     </label>
     <div id="rows" class="panel" style="padding:0;border:0;gap:10px"></div>
@@ -191,7 +194,7 @@
 
   <section id="lobby" class="panel" hidden>
     <h2>חדר <span id="lobbyCode" dir="ltr" style="letter-spacing:.15em"></span></h2>
-    <p class="sub" style="margin:0">שלחו לחברים את הקישור לאתר ואת הקוד. כל אחד פותח את האתר אצלו, כותב שם ומצטרף עם הקוד. משחקים עד 4.</p>
+    <p class="sub" style="margin:0">שלחו לחברים את הקישור לאתר ואת הקוד. כל אחד פותח את האתר אצלו, כותב שם ומצטרף עם הקוד. משחקים עד 5.</p>
     <div id="lobbyList" class="players"></div>
     <div class="top"><button id="lobbyStart" class="primary" type="button" hidden>התחל משחק</button><span id="lobbyWait" class="sub"></span><button id="lobbyLeave" type="button">יציאה מהחדר</button></div>
   </section>
@@ -213,7 +216,7 @@
   <details>
     <summary>חוקי המשחק</summary>
     <ul>
-      <li>2 עד 4 שחקנים. לכל שחקן צבע וחייל משלו. מתחילים בזנב של הנחש, ומי שמגיע ראשון לראש (משבצת 65) מנצח.</li>
+      <li>2 עד 5 שחקנים. לכל שחקן צבע וחייל משלו. מתחילים בזנב של הנחש, ומי שמגיע ראשון לראש (משבצת 65) מנצח.</li>
       <li>בכל תור מעורבבות 9 כוסות. השחקן בוחר כוס ונחשף מה שמתחתיה.</li>
       <li>כל פונפון רגיל בצבע של השחקן שווה צעד אחד. כל פונפון גדול בצבע שלו שווה 3 צעדים.</li>
       <li>פונפון ורוד הוא ג'וקר וסופר לכל השחקנים, בגודל רגיל או גדול.</li>
@@ -238,8 +241,10 @@
 
   var COLORS = [
     { key: 'red', name: 'אדום' }, { key: 'blue', name: 'כחול' },
-    { key: 'green', name: 'ירוק' }, { key: 'yellow', name: 'צהוב' }
+    { key: 'green', name: 'ירוק' }, { key: 'yellow', name: 'צהוב' },
+    { key: 'purple', name: 'סגול' }
   ];
+  var MAXP = COLORS.length;
   var JOKER = 'pink';
   var FINISH = 65;
   var CUPS = 9;
@@ -254,7 +259,8 @@
 
   var setup = [
     { name: 'שחקן 1', type: 'human' }, { name: 'מחשב', type: 'computer' },
-    { name: 'מחשב 2', type: 'computer' }, { name: 'מחשב 3', type: 'computer' }
+    { name: 'מחשב 2', type: 'computer' }, { name: 'מחשב 3', type: 'computer' },
+    { name: 'מחשב 4', type: 'computer' }
   ];
   var count = 2;
   var players = [], cur = 0, cups = [], phase = 'setup', picked = -1, msg = '', gid = 0;
@@ -276,7 +282,7 @@
 
   /* ---------- setup ---------- */
   function readSetup() {
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < setup.length; i++) {
       var n = $('name' + i), t = $('type' + i);
       if (n) setup[i].name = n.value;
       if (t) setup[i].type = t.value;
@@ -543,7 +549,8 @@
   var PAWN_SPOTS = {
     1: [[0, 0]], 2: [[-0.42, 0], [0.42, 0]],
     3: [[-0.42, -0.36], [0.42, -0.36], [0, 0.4]],
-    4: [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]]
+    4: [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]],
+    5: [[-0.45, -0.45], [0.45, -0.45], [0, 0], [-0.45, 0.45], [0.45, 0.45]]
   };
 
   function renderBoard() {
@@ -565,7 +572,7 @@
       } else {
         h += '<text class="snum" x="' + f1(c.x) + '" y="' + f1(c.y) + '" font-size="' + f1(r * 0.68) + '">' + n + '</text>';
       }
-      var spots = PAWN_SPOTS[list.length] || [], pr = list.length > 1 ? r * 0.48 : r * 0.72;
+      var spots = PAWN_SPOTS[list.length] || [], pr = list.length > 4 ? r * 0.4 : list.length > 1 ? r * 0.48 : r * 0.72;
       list.forEach(function (pi, k) {
         var p = players[pi], x = c.x + spots[k][0] * r, y = c.y + spots[k][1] * r;
         h += '<g class="spawn k-' + p.color + (pi === cur && phase !== 'win' ? ' me' : '') + '"><title>' + esc(p.name) + '</title>' +
@@ -671,13 +678,13 @@
   function gameRef(code) { return db.doc('games/' + code); }
   function clampPos(v) { v = Math.floor(Number(v) || 0); return Math.max(0, Math.min(FINISH, v)); }
   function sanitizePlayers(arr) {
-    return (Array.isArray(arr) ? arr : []).slice(0, 4).map(function (p, i) {
+    return (Array.isArray(arr) ? arr : []).slice(0, MAXP).map(function (p, i) {
       p = p || {};
       return { cid: String(p.cid || ''), name: String(p.name || ('שחקן ' + (i + 1))).slice(0, 14), type: 'human', color: COLORS[i].key, pos: clampPos(p.pos) };
     });
   }
   function parseCups(c) {
-    var ok = ['red', 'blue', 'green', 'yellow', 'pink'];
+    var ok = ['red', 'blue', 'green', 'yellow', 'purple', 'pink'];
     return (Array.isArray(c) ? c : []).slice(0, CUPS).map(function (x) {
       return (x && Array.isArray(x.p) ? x.p : []).slice(0, 40).map(function (p) {
         p = p || {};
@@ -787,9 +794,9 @@
     if (!online) return;
     var g = online.g, seats = online.seats;
     $('lobbyList').innerHTML = seats.map(function (s, i) {
-      var col = i < 4 ? COLORS[i].key : '';
+      var col = i < MAXP ? COLORS[i].key : '';
       return '<div class="pl' + (col ? ' k-' + col : '') + '">' + (col ? '<span class="dot"></span>' : '') + '<b>' + esc(s.name || 'שחקן') + '</b>' +
-        (s.cid === me ? '<i>(אני)</i>' : '') + (g && s.cid === g.host ? '<i>מארח</i>' : '') + (i >= 4 ? '<i>אין מקום, רק 4 משחקים</i>' : '') + '</div>';
+        (s.cid === me ? '<i>(אני)</i>' : '') + (g && s.cid === g.host ? '<i>מארח</i>' : '') + (i >= MAXP ? '<i>אין מקום, רק ' + MAXP + ' משחקים</i>' : '') + '</div>';
     }).join('');
     var host = !!g && g.host === me;
     $('lobbyStart').hidden = !host;
@@ -799,7 +806,7 @@
 
   async function hostStart() {
     if (!online || !online.g || online.g.host !== me) return;
-    var seats = online.seats.slice(0, 4);
+    var seats = online.seats.slice(0, MAXP);
     if (seats.length < 2) return;
     var ps = seats.map(function (s, i) { return { cid: s.cid, name: s.name || ('שחקן ' + (i + 1)), color: COLORS[i].key, pos: 0 }; });
     var ng = Object.assign({}, online.g, { status: 'playing', players: ps, cur: 0, phase: 'pick', seq: (Number(online.g.seq) || 0) + 1, move: null, msg: '' });
@@ -815,7 +822,7 @@
     o.g = g;
     if (g.status === 'lobby') { lobbyActive = true; phase = 'setup'; render(); renderLobby(); return; }
     var mine = (Array.isArray(g.players) ? g.players : []).some(function (p) { return p && p.cid === me; });
-    if (!mine) { leaveRoom(false); oerr('המשחק בחדר ' + o.code + ' התחיל בלעדיך (היו בו כבר 4 שחקנים).'); return; }
+    if (!mine) { leaveRoom(false); oerr('המשחק בחדר ' + o.code + ' התחיל בלעדיך (היו בו כבר ' + MAXP + ' שחקנים).'); return; }
     lobbyActive = false;
     var first = lastSeq === null;
     if (g.seq === lastSeq) return;
