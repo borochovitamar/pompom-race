@@ -713,7 +713,12 @@
       var c = e && String(e.code || e.message || '').toLowerCase();
       return { code: c && c.indexOf('permission') >= 0 ? 'permission' : 'unavailable', message: String(e && e.message || e) };
     }
-    function wrap(pr) { return pr.catch(function (e) { throw errOf(e); }); }
+    /* Every call gives up after 8 s, so a wrong database address or a blocked network shows an error instead of hanging. */
+    function wrap(pr) {
+      var t;
+      var timeout = new Promise(function (_, rej) { t = setTimeout(function () { rej({ code: 'timeout', message: 'no answer from ' + cfg.databaseURL }); }, 8000); });
+      return Promise.race([pr.catch(function (e) { throw errOf(e); }), timeout]).finally(function () { clearTimeout(t); });
+    }
     function docRef(path) {
       var ref = rt.ref(mapPath(path)), id = path.split('/').pop();
       return {
@@ -753,8 +758,9 @@
   function oerr(t) { $('onlineErr').textContent = t || ''; }
   function myName() { return $('myName').value.trim().slice(0, 14); }
   function writeHint(e) {
-    return e && e.code === 'permission'
-      ? 'השרת סירב לשמור. בעל האתר צריך לבדוק את כללי האבטחה ב־Firebase.'
+    if (e && e.message && window.console) console.warn('pompom online:', e.code, e.message);
+    return e && e.code === 'permission' ? 'השרת סירב (permission denied). בעל האתר צריך לבדוק את כללי האבטחה ב־Firebase.'
+      : e && e.code === 'timeout' ? 'השרת לא עונה. כנראה שכתובת מסד הנתונים לא נכונה, או שמסד הנתונים עוד לא נוצר ב־Firebase.'
       : 'בדקו את החיבור לאינטרנט ונסו שוב.';
   }
   function genCode() {
@@ -807,6 +813,8 @@
     if (!n) { oerr('כתבו שם קודם.'); return; }
     sset('pp-name', n); oerr('');
     $('create').disabled = true;
+    $('onlineErr').textContent = '';
+    $('onlineNote').textContent = 'פותח חדר…';
     try {
       var code = genCode();
       var ex = await gameRef(code).get();
@@ -816,6 +824,7 @@
       enterRoom(code);
     } catch (e) { oerr('לא הצלחתי לפתוח חדר. ' + writeHint(e)); }
     $('create').disabled = false;
+    $('onlineNote').textContent = 'אחד פותח חדר ומקבל קוד, והשאר מצטרפים עם הקוד מהטלפון או מהמחשב שלהם. לא צריך הרשמה.';
   }
 
   async function joinRoom(code) {
