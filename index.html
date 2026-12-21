@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>מירוץ פונפונים</title>
+<meta name="description" content="משחק לוח בעברית לשניים עד ארבעה שחקנים: נחש של 65 משבצות, 9 כוסות ופונפונים בצבעים. אפשר לשחק על מכשיר אחד או ברשת, כל אחד מהמכשיר שלו.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%2363b05c'/%3E%3Ccircle cx='24' cy='26' r='6' fill='%23fff'/%3E%3Ccircle cx='40' cy='26' r='6' fill='%23fff'/%3E%3Ccircle cx='25' cy='27' r='3'/%3E%3Ccircle cx='41' cy='27' r='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Rubik:wght@600&display=swap">
+<style>
+  [hidden] { display: none !important; }
+  /* Layout: one column. Players, status, nine cups, then the 65-square snake board (tail = start, head = finish) with a start bar underneath. */
+  :root {
+    color-scheme: light;
+    --snake: #63b05c;
+    --snake-edge: #2f6e34;
+    --scale-a: #eef8e2;
+    --scale-b: #d3ecbc;
+    --scale-num: #35552d;
+    --tongue: #d7263d;
+    --bg: #eef1f6;
+    --fg: #1b2333;
+    --muted: #58637a;
+    --card: #ffffff;
+    --line: #d3d9e6;
+    --accent: #5446d8;
+    --on-accent: #ffffff;
+    --cell-b: #d2d9ea;
+    --fin: #ffd978;
+    --cup: #6b7a99;
+    --cup-hi: #8e9bb8;
+    --cup-edge: #4c5878;
+    --c-red: #dc3f45;
+    --c-blue: #3a7de8;
+    --c-green: #2b9d4c;
+    --c-yellow: #f4bd0b;
+    --c-pink: #ff82c3;
+    --font-body: "Heebo", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    --font-display: "Rubik", "Heebo", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1320;
+      --fg: #e6eaf5;
+      --muted: #97a2bd;
+      --card: #171f33;
+      --line: #2a3452;
+      --accent: #9a92ff;
+      --on-accent: #0e1320;
+      --cell-b: #273252;
+      --fin: #6e5410;
+      --cup: #8794b3;
+      --cup-hi: #a9b4cc;
+      --cup-edge: #5f6c8c;
+      --snake: #3f7d45;
+      --snake-edge: #1b4123;
+      --scale-a: #20402a;
+      --scale-b: #2b5236;
+      --scale-num: #c3e2b9;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 20px 36px;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-family: var(--font-display); font-size: 2rem; line-height: 1.1; margin: 0; text-wrap: balance; }
+  h2 { font-family: var(--font-display); font-size: 1.2rem; margin: 0; }
+  .sub { color: var(--muted); font-size: 0.95rem; }
+  button, select, input {
+    font: inherit;
+    color: var(--fg);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    min-height: 40px;
+    padding: 0 12px;
+  }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: 0.55; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .srow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+  label.field { display: flex; align-items: center; gap: 10px; }
+  .k-red { --k: var(--c-red); --kt: #ffffff; }
+  .k-blue { --k: var(--c-blue); --kt: #ffffff; }
+  .k-green { --k: var(--c-green); --kt: #ffffff; }
+  .k-yellow { --k: var(--c-yellow); --kt: #2b2200; }
+  .k-pink { --k: var(--c-pink); --kt: #4a0d2e; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--k); display: inline-block; flex: none; }
+  .top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .players { display: flex; gap: 8px; flex-wrap: wrap; flex: 1 1 auto; }
+  .pl { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--card); border: 2px solid var(--line); font-size: 0.95rem; }
+  .pl.cur { border-color: var(--accent); }
+  .pl .pos { color: var(--muted); font-size: 0.85rem; }
+  .pl i { color: var(--muted); font-style: normal; font-size: 0.8rem; }
+  .statusrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 44px; }
+  #status { font-weight: 700; font-size: 1.1rem; flex: 1 1 260px; }
+  .cups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .cup { min-height: 104px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; position: relative; }
+  .cup.closed svg { width: 56%; max-width: 64px; height: auto; }
+  button.cup.closed:hover { border-color: var(--accent); }
+  .clabel { font-size: 0.8rem; color: var(--muted); }
+  .cup.open { justify-content: flex-start; }
+  .cup.open.picked { border: 2px solid var(--accent); }
+  .cup.open.dim { opacity: 0.6; }
+  .poms { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center; }
+  .pom { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--k) 55%, #ffffff), var(--k) 65%); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); animation: pop 0.3s ease-out both; }
+  .pom.big { width: 26px; height: 26px; }
+  .pom.hit { box-shadow: 0 0 0 2px var(--fg); }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  .board { direction: ltr; }
+  .board svg { display: block; width: 100%; height: auto; }
+  .sk-edge, .sk-body { fill: none; stroke-linejoin: round; }
+  .sk-edge { stroke: var(--snake-edge); }
+  .sk-body { stroke: var(--snake); }
+  .sk-tail, .sk-head { fill: var(--snake); stroke: var(--snake-edge); stroke-width: 3; }
+  .sk-spot { fill: var(--snake-edge); opacity: 0.45; }
+  .sk-eye { fill: #ffffff; }
+  .sk-pupil { fill: #10151f; }
+  .sk-tongue { fill: none; stroke: var(--tongue); stroke-linecap: round; stroke-linejoin: round; }
+  .sc { fill: var(--scale-a); stroke: var(--snake-edge); stroke-width: 2; }
+  .sc.b { fill: var(--scale-b); }
+  .sc.fin { fill: var(--fin); }
+  .snum { fill: var(--scale-num); font-family: var(--font-body); font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+  .spawn circle { fill: var(--k); stroke: #ffffff; stroke-width: 3; }
+  .spawn.me circle { stroke: var(--accent); stroke-width: 5; }
+  .spawn text { fill: var(--kt); font-family: var(--font-body); font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+  .pawn { width: 28px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; line-height: 1; background: var(--k); color: var(--kt); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 2px 4px rgba(0, 0, 0, 0.35); }
+  .pawn.me { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .startbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 8px; background: var(--cell-b); min-height: 46px; }
+  .slabel { font-weight: 700; font-size: 0.9rem; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  summary { cursor: pointer; font-weight: 700; }
+  details ul { margin: 10px 0 2px; padding-inline-start: 1.2em; display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
+  @media (min-width: 720px) {
+    .cups { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+    .cup { min-height: 120px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>מירוץ פונפונים</h1>
+    <span class="sub">נחש של 65 משבצות, 9 כוסות ופונפונים בצבעים</span>
+  </header>
+
+  <section id="online" class="panel">
+    <h2>משחק ברשת: כל אחד מהמכשיר שלו</h2>
+    <p id="onlineNote" class="sub" style="margin:0">בודק חיבור…</p>
+    <div id="onlineForm" hidden style="display:flex;flex-direction:column;gap:10px">
+      <label class="field" for="myName">השם שלך <input id="myName" type="text" maxlength="14"></label>
+      <div class="top"><button id="create" class="primary" type="button">פתיחת חדר חדש</button></div>
+      <div class="top"><input id="joinCode" type="text" maxlength="4" placeholder="קוד חדר" aria-label="קוד חדר" autocomplete="off" style="width:8em;text-transform:uppercase;direction:ltr;letter-spacing:.15em"><button id="join" type="button">הצטרפות לחדר</button></div>
+      <div id="resumeRow" class="top" hidden><button id="resume" type="button"></button></div>
+      <div id="onlineErr" role="alert" style="color:var(--c-red);font-weight:700"></div>
+    </div>
+  </section>
+
+  <section id="setup" class="panel">
+    <h2>משחק על מכשיר אחד</h2>
+    <label class="field" for="count">מספר שחקנים
+      <select id="count">
+        <option value="2" selected>2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+      </select>
+    </label>
+    <div id="rows" class="panel" style="padding:0;border:0;gap:10px"></div>
+    <div><button id="start" class="primary" type="button">התחל משחק</button></div>
+  </section>
+
+  <section id="lobby" class="panel" hidden>
+    <h2>חדר <span id="lobbyCode" dir="ltr" style="letter-spacing:.15em"></span></h2>
+    <p class="sub" style="margin:0">שלחו לחברים את הקישור לאתר ואת הקוד. כל אחד פותח את האתר אצלו, כותב שם ומצטרף עם הקוד. משחקים עד 4.</p>
+    <div id="lobbyList" class="players"></div>
+    <div class="top"><button id="lobbyStart" class="primary" type="button" hidden>התחל משחק</button><span id="lobbyWait" class="sub"></span><button id="lobbyLeave" type="button">יציאה מהחדר</button></div>
+  </section>
+
+  <section id="game" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="top">
+      <div id="players" class="players"></div>
+      <button id="newGame" type="button">משחק חדש</button>
+    </div>
+    <div class="statusrow">
+      <div id="status" role="status" aria-live="polite"></div>
+      <button id="next" class="primary" type="button" hidden>התור הבא</button>
+    </div>
+    <div id="cups" class="cups"></div>
+    <div id="board" class="board" aria-label="לוח המשחק"></div>
+    <div id="startbar" class="startbar"></div>
+  </section>
+
+  <details>
+    <summary>חוקי המשחק</summary>
+    <ul>
+      <li>2 עד 4 שחקנים. לכל שחקן צבע וחייל משלו. מתחילים בזנב של הנחש, ומי שמגיע ראשון לראש (משבצת 65) מנצח.</li>
+      <li>בכל תור מעורבבות 9 כוסות. השחקן בוחר כוס ונחשף מה שמתחתיה.</li>
+      <li>כל פונפון רגיל בצבע של השחקן שווה צעד אחד. כל פונפון גדול בצבע שלו שווה 3 צעדים.</li>
+      <li>פונפון ורוד הוא ג'וקר וסופר לכל השחקנים, בגודל רגיל או גדול.</li>
+      <li>צריך להגיע לסוף בדיוק. אם נשארו צעדים אחרי משבצת 65, החייל חוזר אחורה את מה שנשאר.</li>
+      <li>שחקני מחשב בוחרים כוס באקראי, כי תוכן הכוסות מוסתר מכולם.</li>
+      <li>משחק ברשת: אחד פותח חדר ומקבל קוד של 4 תווים, והשאר מצטרפים עם הקוד מהמכשיר שלהם. כל שחקן בוחר כוס רק בתור שלו, וכולם רואים את אותו לוח.</li>
+    </ul>
+  </details>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var setupEl = $('setup'), gameEl = $('game'), countEl = $('count'), rowsEl = $('rows');
+  var playersEl = $('players'), statusEl = $('status'), nextBtn = $('next');
+  var cupsEl = $('cups'), boardEl = $('board'), startEl = $('startbar');
+  var onlineEl = $('online'), lobbyEl = $('lobby');
+
+  var COLORS = [
+    { key: 'red', name: 'אדום' }, { key: 'blue', name: 'כחול' },
+    { key: 'green', name: 'ירוק' }, { key: 'yellow', name: 'צהוב' }
+  ];
+  var JOKER = 'pink';
+  var FINISH = 65;
+  var CUPS = 9;
+  var BIG_CHANCE = 0.22;
+  var JOKER_WEIGHT = 0.6;
+  var CUP_SVG = '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M19 8h22l11 42H8z" fill="var(--cup)"/><path d="M19 8h22l1.5 6h-25z" fill="var(--cup-hi)"/><rect x="6" y="50" width="48" height="5" rx="2.5" fill="var(--cup-edge)"/></svg>';
+
+  var mq = window.matchMedia('(min-width: 720px)');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  var setup = [
+    { name: 'שחקן 1', type: 'human' }, { name: 'מחשב', type: 'computer' },
+    { name: 'מחשב 2', type: 'computer' }, { name: 'מחשב 3', type: 'computer' }
+  ];
+  var count = 2;
+  var players = [], cur = 0, cups = [], phase = 'setup', picked = -1, msg = '', gid = 0;
+
+  /* ---------- online state ---------- */
+  var db = null, online = null, lobbyActive = false, lastSeq = null, animTok = 0;
+  var store = (function () { try { localStorage.setItem('pp-t', '1'); return localStorage; } catch (e) { return null; } })();
+  function sget(k) { try { return store ? store.getItem(k) : null; } catch (e) { return null; } }
+  function sset(k, v) { try { if (store) { if (v == null) store.removeItem(k); else store.setItem(k, v); } } catch (e) {} }
+  var me = sget('pp-cid');
+  if (!me || !/^[a-z0-9]{4,20}$/.test(me)) { me = 'p' + Math.random().toString(36).slice(2, 10); sset('pp-cid', me); }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  /* ---------- setup ---------- */
+  function readSetup() {
+    for (var i = 0; i < 4; i++) {
+      var n = $('name' + i), t = $('type' + i);
+      if (n) setup[i].name = n.value;
+      if (t) setup[i].type = t.value;
+    }
+  }
+  function renderSetup() {
+    var h = '';
+    for (var i = 0; i < count; i++) {
+      h += '<div class="srow k-' + COLORS[i].key + '"><span class="dot" title="' + COLORS[i].name + '"></span>' +
+        '<input id="name' + i + '" type="text" maxlength="14" value="' + esc(setup[i].name) + '" aria-label="שם שחקן ' + (i + 1) + '">' +
+        '<select id="type' + i + '" aria-label="סוג שחקן ' + (i + 1) + '">' +
+        '<option value="human"' + (setup[i].type === 'human' ? ' selected' : '') + '>אדם</option>' +
+        '<option value="computer"' + (setup[i].type === 'computer' ? ' selected' : '') + '>מחשב</option></select></div>';
+    }
+    rowsEl.innerHTML = h;
+  }
+
+  /* ---------- game logic ---------- */
+  function pickColor() {
+    var r = Math.random() * (players.length + JOKER_WEIGHT);
+    if (r >= players.length) return JOKER;
+    return players[Math.floor(r)].color;
+  }
+  function makeCups() {
+    var out = [];
+    for (var i = 0; i < CUPS; i++) {
+      var n = 3 + Math.floor(Math.random() * (2 * players.length + 3));
+      var arr = [];
+      for (var j = 0; j < n; j++) arr.push({ c: pickColor(), big: Math.random() < BIG_CHANCE });
+      out.push(arr);
+    }
+    return out;
+  }
+  function tally(cup, color) {
+    var reg = 0, big = 0;
+    cup.forEach(function (p) {
+      if (p.c === color || p.c === JOKER) { if (p.big) big++; else reg++; }
+    });
+    return { reg: reg, big: big, steps: reg + big * 3 };
+  }
+
+  function startGame() {
+    readSetup();
+    players = setup.slice(0, count).map(function (s, i) {
+      return { name: s.name.trim() || ('שחקן ' + (i + 1)), type: s.type, color: COLORS[i].key, pos: 0 };
+    });
+    gid++;
+    cur = 0;
+    startTurn();
+  }
+
+  function startTurn() {
+    cups = makeCups();
+    picked = -1;
+    phase = 'pick';
+    var p = players[cur];
+    msg = p.type === 'human' ? p.name + ', בחר כוס.' : p.name + ' בוחר כוס…';
+    render();
+    if (p.type === 'computer') {
+      var g = gid;
+      sleep(900).then(function () {
+        if (g !== gid) return;
+        pickCup(Math.floor(Math.random() * CUPS));
+      });
+    }
+  }
+
+  function pickCup(i) {
+    if (phase !== 'pick') return;
+    if (online) { onlinePick(i); return; }
+    phase = 'reveal';
+    picked = i;
+    var p = players[cur];
+    var t = tally(cups[i], p.color);
+    if (t.steps === 0) msg = p.name + ' בחר כוס. אין בה פונפונים בצבע שלו או ורודים.';
+    else msg = p.name + ' בחר כוס. רגילים: ' + t.reg + ', גדולים: ' + t.big + ' (3 כל אחד). סה״כ ' + t.steps + ' צעדים.';
+    render();
+    var g = gid;
+    sleep(1500).then(function () {
+      if (g !== gid) return;
+      return moveCurrent(t.steps, g);
+    });
+  }
+
+  function scrollToPos(pos) {
+    var el = pos === 0 ? startEl : boardEl.querySelector('[data-n="' + pos + '"]');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: reduce.matches ? 'auto' : 'smooth' });
+  }
+
+  async function moveCurrent(steps, g) {
+    phase = 'moving';
+    var p = players[cur];
+    var dir = 1, back = 0;
+    for (var s = 0; s < steps; s++) {
+      if (dir === 1 && p.pos === FINISH) dir = -1;
+      if (dir === -1) back++;
+      p.pos += dir;
+      renderPlayers();
+      renderBoard();
+      await sleep(170);
+      if (g !== gid) return;
+    }
+    scrollToPos(p.pos);
+    if (p.pos === FINISH) {
+      phase = 'win';
+      msg = p.name + ' ניצח!';
+      render();
+      return;
+    }
+    if (steps === 0) msg = p.name + ' נשאר במקום.';
+    else if (back) msg = p.name + ' הגיע לסוף וחזר ' + back + ' צעדים אחורה. עכשיו במשבצת ' + p.pos + '.';
+    else msg = p.name + ' עכשיו במשבצת ' + p.pos + '.';
+    phase = 'after';
+    render();
+    if (p.type === 'computer') {
+      await sleep(1800);
+      if (g !== gid) return;
+      nextTurn();
+    }
+  }
+
+  function nextTurn() {
+    if (phase !== 'after') return;
+    if (online) { onlineNext(); return; }
+    cur = (cur + 1) % players.length;
+    startTurn();
+  }
+
+  /* ---------- rendering ---------- */
+  function renderPlayers() {
+    playersEl.innerHTML = players.map(function (p, i) {
+      return '<div class="pl k-' + p.color + (i === cur && phase !== 'win' ? ' cur' : '') + '"><span class="dot"></span><b>' +
+        esc(p.name) + '</b>' + (p.type === 'computer' ? '<i>מחשב</i>' : '') + (online && p.cid === me ? '<i>(אני)</i>' : '') +
+        '<span class="pos">' + (p.pos === 0 ? 'בהתחלה' : 'משבצת ' + p.pos) + '</span></div>';
+    }).join('');
+  }
+
+  function renderCups() {
+    var open = phase === 'reveal' || phase === 'moving' || phase === 'after' || phase === 'win';
+    var canPick = phase === 'pick' && isMine(cur);
+    var color = players[cur].color;
+    var h = '';
+    for (var i = 0; i < CUPS; i++) {
+      if (open) {
+        h += '<div class="cup open ' + (i === picked ? 'picked' : 'dim') + '"><span class="clabel">כוס ' + (i + 1) +
+          (i === picked ? ' (נבחרה)' : '') + '</span><div class="poms">' +
+          (cups[i] || []).map(function (p) {
+            var hit = p.c === color || p.c === JOKER;
+            return '<span class="pom k-' + p.c + (p.big ? ' big' : '') + (hit ? ' hit' : '') + '"></span>';
+          }).join('') + '</div></div>';
+      } else {
+        var tag = canPick ? 'button' : 'div';
+        h += '<' + tag + (canPick ? ' type="button" data-i="' + i + '"' : '') + ' class="cup closed" aria-label="כוס ' + (i + 1) + '">' +
+          CUP_SVG + '<span class="clabel">כוס ' + (i + 1) + '</span></' + tag + '>';
+      }
+    }
+    cupsEl.innerHTML = h;
+  }
+
+  function pawnHtml(i) {
+    var p = players[i];
+    return '<span class="pawn k-' + p.color + (i === cur && phase !== 'win' ? ' me' : '') + '" title="' + esc(p.name) + '">' + (i + 1) + '</span>';
+  }
+
+  /* Snake geometry: a wiggly body coiled back and forth, tail at the bottom, head at the top. Built once per layout. */
+  var geoCache = {};
+  function f1(v) { return Math.round(v * 10) / 10; }
+  function geometry(wide) {
+    var key = wide ? 'w' : 'n';
+    if (geoCache[key]) return geoCache[key];
+    var c = wide ? { W: 1000, rows: 5, g: 150, m: 125, A: 18, k: 4 } : { W: 600, rows: 8, g: 96, m: 92, A: 9, k: 3 };
+    var pts = [], i, j, q;
+    for (i = 0; i < c.rows; i++) {
+      var y = -i * c.g, right = i % 2 === 0;
+      var x0 = right ? c.m : c.W - c.m, x1 = right ? c.W - c.m : c.m;
+      var n = Math.ceil(Math.abs(x1 - x0) / 4);
+      for (j = 0; j <= n; j++) {
+        var t = j / n;
+        pts.push([x0 + (x1 - x0) * t, y + c.A * Math.sin(Math.PI * c.k * t) * Math.sin(Math.PI * t)]);
+      }
+      if (i < c.rows - 1) {
+        var rr = c.g / 2, dx = right ? 1 : -1;
+        for (q = 1; q < 24; q++) {
+          var ang = Math.PI * q / 24;
+          pts.push([x1 + dx * rr * Math.sin(ang), y - rr + rr * Math.cos(ang)]);
+        }
+      }
+    }
+    var cum = [0];
+    for (i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    var L = cum[cum.length - 1];
+    var step = L / 67.2, T = 1.6 * step;
+    var bw = Math.min(step * 1.05, c.g - 2 * c.A - 14);
+    var r = Math.min(step * 0.44, bw * 0.45);
+    var padY = bw * 0.62 + 10;
+    var dy = (c.rows - 1) * c.g + c.A + padY;
+    var H = (c.rows - 1) * c.g + 2 * c.A + 2 * padY;
+    pts.forEach(function (p) { p[1] += dy; });
+    function at(s) {
+      s = Math.max(0, Math.min(L, s));
+      var lo = 0, hi = cum.length - 1;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (cum[mid] <= s) lo = mid; else hi = mid; }
+      var a = pts[lo], b = pts[hi], seg = cum[hi] - cum[lo] || 1, u = (s - cum[lo]) / seg;
+      return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, a: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+    }
+    var d = 'M' + pts.map(function (p) { return f1(p[0]) + ' ' + f1(p[1]); }).join('L');
+    var dash = '0 ' + f1(T) + ' ' + f1(L);
+    var left = [], rightSide = [];
+    for (i = 0; i <= 14; i++) {
+      var s = (T + 2) * i / 14, p = at(s);
+      var half = ((bw + 3) / 2) * Math.pow(Math.min(1, s / T), 0.7);
+      var nx = -Math.sin(p.a), ny = Math.cos(p.a);
+      left.push(f1(p.x + nx * half) + ',' + f1(p.y + ny * half));
+      rightSide.unshift(f1(p.x - nx * half) + ',' + f1(p.y - ny * half));
+    }
+    var st = '<path class="sk-edge" d="' + d + '" stroke-width="' + f1(bw + 6) + '" stroke-dasharray="' + dash + '"/>' +
+      '<polygon class="sk-tail" points="' + left.concat(rightSide).join(' ') + '"/>' +
+      '<path class="sk-body" d="' + d + '" stroke-width="' + f1(bw) + '" stroke-dasharray="' + dash + '"/>';
+    for (i = 1; i < FINISH; i++) {
+      var sp = at(T + i * step);
+      st += '<circle class="sk-spot" cx="' + f1(sp.x) + '" cy="' + f1(sp.y) + '" r="' + f1(bw * 0.09) + '"/>';
+    }
+    var hp = at(L), rx = bw * 0.8, ry = bw * 0.62, tl = bw * 0.38, tf = bw * 0.14;
+    st += '<g transform="translate(' + f1(hp.x) + ' ' + f1(hp.y) + ') rotate(' + f1(hp.a * 180 / Math.PI) + ')">' +
+      '<path class="sk-tongue" stroke-width="' + f1(bw * 0.06) + '" d="M' + f1(rx - 4) + ' 0H' + f1(rx + tl) + 'l' + f1(tf) + ' ' + f1(-tf) +
+      'M' + f1(rx + tl) + ' 0l' + f1(tf) + ' ' + f1(tf) + '"/>' +
+      '<ellipse class="sk-head" rx="' + f1(rx) + '" ry="' + f1(ry) + '"/>';
+    [-1, 1].forEach(function (sgn) {
+      st += '<circle class="sk-eye" cx="' + f1(rx * 0.35) + '" cy="' + f1(sgn * ry * 0.48) + '" r="' + f1(bw * 0.15) + '"/>' +
+        '<circle class="sk-pupil" cx="' + f1(rx * 0.35 + bw * 0.05) + '" cy="' + f1(sgn * ry * 0.48) + '" r="' + f1(bw * 0.075) + '"/>';
+    });
+    st += '</g>';
+    var cells = [];
+    for (i = 1; i <= FINISH; i++) cells[i] = at(T + (i - 0.5) * step);
+    return (geoCache[key] = { W: c.W, H: f1(H), r: r, cells: cells, st: st });
+  }
+
+  var PAWN_SPOTS = {
+    1: [[0, 0]], 2: [[-0.42, 0], [0.42, 0]],
+    3: [[-0.42, -0.36], [0.42, -0.36], [0, 0.4]],
+    4: [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]]
+  };
+
+  function renderBoard() {
+    if (!players.length) return;
+    var G = geometry(mq.matches), r = G.r;
+    var at = {};
+    players.forEach(function (p, i) { (at[p.pos] = at[p.pos] || []).push(i); });
+    var h = '<svg viewBox="0 0 ' + G.W + ' ' + G.H + '" role="img" aria-label="מסלול בצורת נחש, מהזנב (התחלה) עד הראש (משבצת 65)">' + G.st;
+    for (var n = 1; n <= FINISH; n++) {
+      var c = G.cells[n], list = at[n] || [];
+      h += '<g data-n="' + n + '"><circle class="sc' + (n % 2 ? '' : ' b') + (n === FINISH ? ' fin' : '') + '" cx="' + f1(c.x) + '" cy="' + f1(c.y) + '" r="' + f1(r) + '"/>';
+      if (n === FINISH) {
+        h += '<text class="snum" x="' + f1(c.x) + '" y="' + f1(c.y - r * 0.18) + '" font-size="' + f1(r * 0.62) + '">' + n + '</text>' +
+          '<text class="snum" x="' + f1(c.x) + '" y="' + f1(c.y + r * 0.45) + '" font-size="' + f1(r * 0.36) + '">סיום</text>';
+      } else {
+        h += '<text class="snum" x="' + f1(c.x) + '" y="' + f1(c.y) + '" font-size="' + f1(r * 0.68) + '">' + n + '</text>';
+      }
+      var spots = PAWN_SPOTS[list.length] || [], pr = list.length > 1 ? r * 0.48 : r * 0.72;
+      list.forEach(function (pi, k) {
+        var p = players[pi], x = c.x + spots[k][0] * r, y = c.y + spots[k][1] * r;
+        h += '<g class="spawn k-' + p.color + (pi === cur && phase !== 'win' ? ' me' : '') + '"><title>' + esc(p.name) + '</title>' +
+          '<circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + f1(pr) + '"/>' +
+          '<text x="' + f1(x) + '" y="' + f1(y) + '" font-size="' + f1(pr * 1.1) + '">' + (pi + 1) + '</text></g>';
+      });
+      h += '</g>';
+    }
+    boardEl.innerHTML = h + '</svg>';
+    startEl.innerHTML = '<span class="slabel">התחלה (זנב הנחש)</span>' + (at[0] || []).map(pawnHtml).join('');
+  }
+
+  function isMine(i) {
+    var p = players[i];
+    if (!p) return false;
+    return online ? p.cid === me : p.type === 'human';
+  }
+
+  function render() {
+    var inSetup = phase === 'setup';
+    setupEl.hidden = !inSetup || lobbyActive;
+    onlineEl.hidden = !inSetup || lobbyActive;
+    lobbyEl.hidden = !lobbyActive;
+    gameEl.hidden = inSetup || lobbyActive;
+    if (inSetup || lobbyActive) return;
+    $('newGame').textContent = online ? 'יציאה מהחדר ' + online.code : 'משחק חדש';
+    renderPlayers();
+    statusEl.textContent = msg;
+    nextBtn.hidden = !(phase === 'after' && isMine(cur));
+    renderCups();
+    renderBoard();
+  }
+
+  /* ---------- Firebase Realtime Database, wrapped in a small document-store API ----------
+     games/<code>          -> rooms/<code>/game   (whole game state; only the current player writes it)
+     games/<code>/seats/x  -> rooms/<code>/seats/x (one entry per player in the lobby) */
+  function makeFirebaseDb(cfg) {
+    var app = firebase.initializeApp(cfg);
+    var rt = app.database();
+    function mapPath(p) {
+      var s = p.split('/');
+      if (s[0] !== 'games' || s.length < 2) throw new TypeError('bad path ' + p);
+      if (s.length === 2) return 'rooms/' + s[1] + '/game';
+      return 'rooms/' + s.slice(1).join('/');
+    }
+    function snapOf(id, v) {
+      return { id: id, exists: v != null, data: function () { return v == null ? undefined : v; }, metadata: { fromCache: false, hasPendingWrites: false } };
+    }
+    function errOf(e) {
+      var c = e && String(e.code || e.message || '').toLowerCase();
+      return { code: c && c.indexOf('permission') >= 0 ? 'permission' : 'unavailable', message: String(e && e.message || e) };
+    }
+    function wrap(pr) { return pr.catch(function (e) { throw errOf(e); }); }
+    function docRef(path) {
+      var ref = rt.ref(mapPath(path)), id = path.split('/').pop();
+      return {
+        get: function () { return wrap(ref.get().then(function (s) { return snapOf(id, s.val()); })); },
+        set: function (d) { return wrap(ref.set(JSON.parse(JSON.stringify(d)))); },
+        delete: function () { return wrap(ref.remove()); },
+        onSnapshot: function (next, err) {
+          var cb = function (s) { next(snapOf(id, s.val())); };
+          ref.on('value', cb, function (e) { if (err) err(errOf(e)); });
+          return function () { ref.off('value', cb); };
+        },
+        collection: function (name) { return colRef(path + '/' + name); }
+      };
+    }
+    function colRef(path) {
+      var ref = rt.ref(mapPath(path)), field = null;
+      var api = {
+        doc: function (id) { return docRef(path + '/' + id); },
+        orderBy: function (f) { field = f; return api; },
+        onSnapshot: function (next, err) {
+          var cb = function (s) {
+            var docs = [];
+            s.forEach(function (c) { docs.push(snapOf(c.key, c.val())); });
+            if (field) docs.sort(function (a, b) { return (Number((a.data() || {})[field]) || 0) - (Number((b.data() || {})[field]) || 0); });
+            next({ docs: docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false } });
+          };
+          ref.on('value', cb, function (e) { if (err) err(errOf(e)); });
+          return function () { ref.off('value', cb); };
+        }
+      };
+      return api;
+    }
+    return { doc: docRef, collection: colRef };
+  }
+
+  /* ---------- online play ---------- */
+  function oerr(t) { $('onlineErr').textContent = t || ''; }
+  function myName() { return $('myName').value.trim().slice(0, 14); }
+  function writeHint(e) {
+    return e && e.code === 'permission'
+      ? 'השרת סירב לשמור. בעל האתר צריך לבדוק את כללי האבטחה ב־Firebase.'
+      : 'בדקו את החיבור לאינטרנט ונסו שוב.';
+  }
+  function genCode() {
+    var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
+    for (var i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)];
+    return s;
+  }
+  function gameRef(code) { return db.doc('games/' + code); }
+  function clampPos(v) { v = Math.floor(Number(v) || 0); return Math.max(0, Math.min(FINISH, v)); }
+  function sanitizePlayers(arr) {
+    return (Array.isArray(arr) ? arr : []).slice(0, 4).map(function (p, i) {
+      p = p || {};
+      return { cid: String(p.cid || ''), name: String(p.name || ('שחקן ' + (i + 1))).slice(0, 14), type: 'human', color: COLORS[i].key, pos: clampPos(p.pos) };
+    });
+  }
+  function parseCups(c) {
+    var ok = ['red', 'blue', 'green', 'yellow', 'pink'];
+    return (Array.isArray(c) ? c : []).slice(0, CUPS).map(function (x) {
+      return (x && Array.isArray(x.p) ? x.p : []).slice(0, 40).map(function (p) {
+        p = p || {};
+        return { c: ok.indexOf(p.c) >= 0 ? p.c : JOKER, big: !!p.big };
+      });
+    });
+  }
+
+  function noOnline(why) {
+    $('onlineNote').textContent = why || 'משחק ברשת עוד לא הוגדר באתר הזה. בינתיים אפשר לשחק על מכשיר אחד.';
+  }
+  $('myName').value = sget('pp-name') || '';
+  if (window.FIREBASE_CONFIG && window.firebase) {
+    try {
+      db = makeFirebaseDb(window.FIREBASE_CONFIG);
+      $('onlineNote').textContent = 'אחד פותח חדר ומקבל קוד, והשאר מצטרפים עם הקוד מהטלפון או מהמחשב שלהם. לא צריך הרשמה.';
+      $('onlineForm').hidden = false;
+      var last = sget('pp-room');
+      if (last && /^[A-Z0-9]{4}$/.test(last)) { $('resume').textContent = 'חזרה לחדר ' + last; $('resumeRow').hidden = false; }
+    } catch (e) {
+      db = null;
+      noOnline('לא הצלחתי להתחבר לשרת של המשחק ברשת. אפשר לשחק על מכשיר אחד.');
+    }
+  } else if (window.FIREBASE_CONFIG) {
+    noOnline('לא הצלחתי לטעון את רכיב המשחק ברשת. בדקו את החיבור ורעננו את הדף.');
+  } else {
+    noOnline();
+  }
+
+  async function createRoom() {
+    if (!db) return;
+    var n = myName();
+    if (!n) { oerr('כתבו שם קודם.'); return; }
+    sset('pp-name', n); oerr('');
+    $('create').disabled = true;
+    try {
+      var code = genCode();
+      var ex = await gameRef(code).get();
+      if (ex.exists) code = genCode();
+      await gameRef(code).set({ status: 'lobby', host: me, created: Date.now(), cur: 0, phase: 'pick', seq: 0, msg: '' });
+      await gameRef(code).collection('seats').doc(me).set({ name: n, at: Date.now() });
+      enterRoom(code);
+    } catch (e) { oerr('לא הצלחתי לפתוח חדר. ' + writeHint(e)); }
+    $('create').disabled = false;
+  }
+
+  async function joinRoom(code) {
+    if (!db) return;
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 4) { oerr('הקוד צריך להיות 4 תווים.'); return; }
+    var n = myName();
+    oerr('');
+    try {
+      var s = await gameRef(code).get();
+      if (!s.exists) { oerr('לא מצאתי חדר עם הקוד ' + code + '.'); return; }
+      var g = s.data();
+      var inGame = (Array.isArray(g.players) ? g.players : []).some(function (p) { return p && p.cid === me; });
+      if (g.status !== 'lobby' && !inGame) { oerr('המשחק בחדר הזה כבר התחיל.'); return; }
+      if (g.status === 'lobby') {
+        if (!n) { oerr('כתבו שם קודם.'); return; }
+        sset('pp-name', n);
+        var seat = await gameRef(code).collection('seats').doc(me).get();
+        var at = seat.exists && seat.data().at ? seat.data().at : Date.now();
+        await gameRef(code).collection('seats').doc(me).set({ name: n, at: at });
+      }
+      enterRoom(code);
+    } catch (e) { oerr('לא הצלחתי להצטרף. ' + writeHint(e)); }
+  }
+
+  function enterRoom(code) {
+    leaveRoom(true);
+    online = { code: code, unsub: [], seats: [], g: null };
+    sset('pp-room', code);
+    lobbyActive = true; lastSeq = null; players = []; phase = 'setup';
+    $('lobbyCode').textContent = code;
+    $('lobbyList').innerHTML = '';
+    $('lobbyStart').hidden = true;
+    $('lobbyWait').textContent = 'מתחבר…';
+    render();
+    var ref = gameRef(code), o = online;
+    var t = setTimeout(function () { if (online === o && !o.g) $('lobbyWait').textContent = 'החיבור איטי, מנסה עדיין…'; }, 10000);
+    o.unsub.push(ref.onSnapshot(function (snap) { clearTimeout(t); onGame(snap, o); }, function (e) { clearTimeout(t); onDbErr(o); }));
+    o.unsub.push(ref.collection('seats').orderBy('at').onSnapshot(function (q) {
+      if (online !== o) return;
+      o.seats = q.docs.map(function (d) { var x = d.data() || {}; return { cid: d.id, name: String(x.name || '').slice(0, 14) }; });
+      renderLobby();
+    }, function () { onDbErr(o); }));
+  }
+
+  function leaveRoom(silent) {
+    var o = online;
+    if (o) {
+      o.unsub.forEach(function (u) { try { u(); } catch (e) {} });
+      if (!silent && o.g && o.g.status === 'lobby') gameRef(o.code).collection('seats').doc(me).delete().catch(function () {});
+    }
+    online = null; lobbyActive = false; gid++; animTok++;
+    if (!silent) { sset('pp-room', null); $('resumeRow').hidden = true; phase = 'setup'; players = []; render(); }
+  }
+
+  function onDbErr(o) {
+    if (online !== o) return;
+    $('lobbyWait').textContent = 'החיבור לחדר נותק. צאו והצטרפו שוב.';
+    if (!lobbyActive) statusEl.textContent = 'החיבור לחדר נותק. צאו מהחדר והצטרפו שוב עם הקוד.';
+  }
+
+  function renderLobby() {
+    if (!online) return;
+    var g = online.g, seats = online.seats;
+    $('lobbyList').innerHTML = seats.map(function (s, i) {
+      var col = i < 4 ? COLORS[i].key : '';
+      return '<div class="pl' + (col ? ' k-' + col : '') + '">' + (col ? '<span class="dot"></span>' : '') + '<b>' + esc(s.name || 'שחקן') + '</b>' +
+        (s.cid === me ? '<i>(אני)</i>' : '') + (g && s.cid === g.host ? '<i>מארח</i>' : '') + (i >= 4 ? '<i>אין מקום, רק 4 משחקים</i>' : '') + '</div>';
+    }).join('');
+    var host = !!g && g.host === me;
+    $('lobbyStart').hidden = !host;
+    $('lobbyStart').disabled = seats.length < 2;
+    $('lobbyWait').textContent = !g ? 'מתחבר…' : host ? (seats.length < 2 ? 'מחכים לעוד שחקן לפחות.' : '') : 'מחכים שהמארח יתחיל.';
+  }
+
+  async function hostStart() {
+    if (!online || !online.g || online.g.host !== me) return;
+    var seats = online.seats.slice(0, 4);
+    if (seats.length < 2) return;
+    var ps = seats.map(function (s, i) { return { cid: s.cid, name: s.name || ('שחקן ' + (i + 1)), color: COLORS[i].key, pos: 0 }; });
+    var ng = Object.assign({}, online.g, { status: 'playing', players: ps, cur: 0, phase: 'pick', seq: (Number(online.g.seq) || 0) + 1, move: null, msg: '' });
+    $('lobbyStart').disabled = true;
+    try { await gameRef(online.code).set(ng); }
+    catch (e) { $('lobbyStart').disabled = false; $('lobbyWait').textContent = 'לא הצלחתי להתחיל. ' + writeHint(e); }
+  }
+
+  function onGame(snap, o) {
+    if (online !== o) return;
+    if (!snap.exists) { o.g = null; $('lobbyWait').textContent = 'החדר לא נמצא.'; return; }
+    var g = snap.data();
+    o.g = g;
+    if (g.status === 'lobby') { lobbyActive = true; phase = 'setup'; render(); renderLobby(); return; }
+    var mine = (Array.isArray(g.players) ? g.players : []).some(function (p) { return p && p.cid === me; });
+    if (!mine) { leaveRoom(false); oerr('המשחק בחדר ' + o.code + ' התחיל בלעדיך (היו בו כבר 4 שחקנים).'); return; }
+    lobbyActive = false;
+    var first = lastSeq === null;
+    if (g.seq === lastSeq) return;
+    lastSeq = g.seq;
+    showOnline(g, !first);
+  }
+
+  function showOnline(g, animate) {
+    var tok = ++animTok;
+    gid++;
+    players = sanitizePlayers(g.players);
+    if (!players.length) return;
+    cur = Math.max(0, Math.min(players.length - 1, Number(g.cur) || 0));
+    var mv = g.move && g.move.seq === g.seq ? g.move : null;
+    cups = mv ? parseCups(mv.cups) : [];
+    picked = mv ? Number(mv.picked) || 0 : -1;
+    if (mv && animate) {
+      var from = clampPos(mv.from), steps = Math.max(0, Math.min(200, Number(mv.steps) || 0));
+      var final = players[cur].pos;
+      players[cur].pos = from;
+      phase = 'reveal';
+      msg = String(mv.reveal || '');
+      render();
+      sleep(1500).then(async function () {
+        if (tok !== animTok) return;
+        phase = 'moving';
+        var p = players[cur], dir = 1;
+        for (var s = 0; s < steps; s++) {
+          if (dir === 1 && p.pos === FINISH) dir = -1;
+          p.pos += dir;
+          renderPlayers();
+          renderBoard();
+          await sleep(170);
+          if (tok !== animTok) return;
+        }
+        p.pos = final;
+        finishShow(g);
+      });
+    } else {
+      finishShow(g);
+    }
+  }
+
+  function finishShow(g) {
+    phase = g.phase === 'win' ? 'win' : g.phase === 'after' ? 'after' : 'pick';
+    if (phase === 'pick') msg = isMine(cur) ? 'תורך! ' + players[cur].name + ', בחר כוס.' : players[cur].name + ' בוחר כוס…';
+    else msg = String(g.msg || '');
+    render();
+    if (phase !== 'pick') scrollToPos(players[cur].pos);
+  }
+
+  async function onlinePick(i) {
+    var g = online && online.g;
+    if (!g || g.phase !== 'pick' || !isMine(cur)) return;
+    phase = 'sending';
+    renderCups();
+    var cs = makeCups(), p = players[cur], t = tally(cs[i], p.color);
+    var reveal = t.steps === 0 ? p.name + ' בחר כוס. אין בה פונפונים בצבע שלו או ורודים.'
+      : p.name + ' בחר כוס. רגילים: ' + t.reg + ', גדולים: ' + t.big + ' (3 כל אחד). סה״כ ' + t.steps + ' צעדים.';
+    var pos = p.pos, dir = 1, back = 0;
+    for (var s = 0; s < t.steps; s++) {
+      if (dir === 1 && pos === FINISH) dir = -1;
+      if (dir === -1) back++;
+      pos += dir;
+    }
+    var end = pos === FINISH ? p.name + ' ניצח!'
+      : t.steps === 0 ? p.name + ' נשאר במקום.'
+      : back ? p.name + ' הגיע לסוף וחזר ' + back + ' צעדים אחורה. עכשיו במשבצת ' + pos + '.'
+      : p.name + ' עכשיו במשבצת ' + pos + '.';
+    var ps = (Array.isArray(g.players) ? g.players : []).map(function (x) { return Object.assign({}, x); });
+    ps[cur].pos = pos;
+    var seq = (Number(g.seq) || 0) + 1;
+    var ng = Object.assign({}, g, {
+      players: ps, phase: pos === FINISH ? 'win' : 'after', status: pos === FINISH ? 'done' : 'playing', seq: seq, msg: end,
+      move: { seq: seq, picked: i, from: p.pos, steps: t.steps, reveal: reveal, cups: cs.map(function (a) { return { p: a }; }) }
+    });
+    try { await gameRef(online.code).set(ng); }
+    catch (e) { phase = 'pick'; render(); statusEl.textContent = 'לא הצלחתי לשמור את הבחירה. ' + writeHint(e); }
+  }
+
+  async function onlineNext() {
+    var g = online && online.g;
+    if (!g || g.phase !== 'after' || !isMine(cur)) return;
+    var ng = Object.assign({}, g, { cur: (cur + 1) % players.length, phase: 'pick', seq: (Number(g.seq) || 0) + 1, move: null, msg: '' });
+    nextBtn.hidden = true;
+    try { await gameRef(online.code).set(ng); }
+    catch (e) { nextBtn.hidden = false; statusEl.textContent = 'לא הצלחתי להעביר את התור. ' + writeHint(e); }
+  }
+
+  $('create').addEventListener('click', createRoom);
+  $('join').addEventListener('click', function () { joinRoom($('joinCode').value); });
+  $('joinCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') joinRoom($('joinCode').value); });
+  $('resume').addEventListener('click', function () { joinRoom(sget('pp-room')); });
+  $('lobbyStart').addEventListener('click', hostStart);
+  $('lobbyLeave').addEventListener('click', function () { leaveRoom(false); });
+
+  /* ---------- events ---------- */
+  countEl.addEventListener('change', function () {
+    readSetup();
+    count = Number(countEl.value);
+    renderSetup();
+  });
+  $('start').addEventListener('click', startGame);
+  $('newGame').addEventListener('click', function () {
+    if (online) { leaveRoom(false); return; }
+    gid++;
+    phase = 'setup';
+    render();
+  });
+  nextBtn.addEventListener('click', nextTurn);
+  cupsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('button.cup');
+    if (b) pickCup(Number(b.dataset.i));
+  });
+  if (mq.addEventListener) mq.addEventListener('change', renderBoard);
+  else if (mq.addListener) mq.addListener(renderBoard);
+
+  renderSetup();
+  render();
+})();
+</script>
+</body>
+</html>
