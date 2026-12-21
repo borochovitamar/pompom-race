@@ -1,4 +1,7 @@
-/* הגדרות Firebase של המשחק ברשת.
-   מדביקים כאן את firebaseConfig מתוך Firebase Console (Project settings > Your apps > Web app).
-   כל עוד זה null, המשחק עובד רק על מכשיר אחד. */
-window.FIREBASE_CONFIG = null;
+/* הגדרות Firebase של המשחק ברשת (פרויקט pompom-race).
+   למסד הנתונים מספיקה הכתובת שלו. אפשר להוסיף כאן גם apiKey ו־appId מתוך Project settings, אבל הם לא נחוצים. */
+window.FIREBASE_CONFIG = {
+  projectId: "pompom-race",
+  messagingSenderId: "229237250329",
+  databaseURL: "https://pompom-race-default-rtdb.europe-west1.firebasedatabase.app"
+};
