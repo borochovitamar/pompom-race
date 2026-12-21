@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>מירוץ פונפונים</title>
-<meta name="description" content="משחק לוח בעברית לשניים עד חמישה שחקנים: נחש של 100 משבצות, 9 כוסות ופונפונים בצבעים. אפשר לשחק על מכשיר אחד או ברשת, כל אחד מהמכשיר שלו.">
+<meta name="description" content="משחק לוח בעברית לשניים עד חמישה שחקנים: נחש של 80 משבצות, 9 כוסות ופונפונים בצבעים. אפשר לשחק על מכשיר אחד או ברשת, כל אחד מהמכשיר שלו.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%2363b05c'/%3E%3Ccircle cx='24' cy='26' r='6' fill='%23fff'/%3E%3Ccircle cx='40' cy='26' r='6' fill='%23fff'/%3E%3Ccircle cx='25' cy='27' r='3'/%3E%3Ccircle cx='41' cy='27' r='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Rubik:wght@600&display=swap">
 <style>
   [hidden] { display: none !important; }
-  /* Layout: one column. Players, status, nine cups, then the 100-square snake board (tail = start, head = finish) with a start bar underneath. */
+  /* Layout: one column. Players, status, nine cups, then the 80-square snake board (tail = start, head = finish) with a start bar underneath. */
   :root {
     color-scheme: light;
     --snake: #63b05c;
@@ -171,7 +171,7 @@
 <div class="wrap">
   <header>
     <h1>מירוץ פונפונים</h1>
-    <span class="sub">נחש של 100 משבצות, 9 כוסות ופונפונים בצבעים</span>
+    <span class="sub">נחש של 80 משבצות, 9 כוסות ופונפונים בצבעים</span>
     <button id="mute" type="button" aria-pressed="false"></button>
   </header>
 
@@ -233,11 +233,11 @@
   <details>
     <summary>חוקי המשחק</summary>
     <ul>
-      <li>2 עד 5 שחקנים. לכל שחקן צבע וחייל משלו. מתחילים בזנב של הנחש, ומי שמגיע ראשון לראש (משבצת 100) מנצח.</li>
+      <li>2 עד 5 שחקנים. לכל שחקן צבע וחייל משלו. מתחילים בזנב של הנחש, ומי שמגיע ראשון לראש (משבצת 80) מנצח.</li>
       <li>בכל תור מעורבבות 9 כוסות. השחקן בוחר כוס ונחשף מה שמתחתיה.</li>
       <li>כל פונפון רגיל בצבע של השחקן שווה צעד אחד. כל פונפון גדול בצבע שלו שווה 3 צעדים.</li>
       <li>פונפון ורוד הוא ג'וקר וסופר לכל השחקנים, בגודל רגיל או גדול.</li>
-      <li>צריך להגיע לסוף בדיוק. אם נשארו צעדים אחרי משבצת 100, החייל חוזר אחורה את מה שנשאר.</li>
+      <li>צריך להגיע לסוף בדיוק. אם נשארו צעדים אחרי משבצת 80, החייל חוזר אחורה את מה שנשאר.</li>
       <li>משבצת מתנה 🎁: מקבלים משימה. ככל שהמשימה קשה יותר הפרס גדול יותר, מ־1 עד 7 משבצות קדימה. מי שלא עושה אותה נשאר במקום.</li>
       <li>משבצת סימן שאלה ?: הפתעה! חוזרים אחורה 1, 2 או 3 משבצות, בהגרלה.</li>
       <li>המשבצות המיוחדות פועלות רק כשנוחתים עליהן בסוף התור.</li>
@@ -266,12 +266,12 @@
   ];
   var MAXP = COLORS.length;
   var JOKER = 'pink';
-  var FINISH = 100;
+  var FINISH = 80;
   var CUPS = 9;
   var BIG_CHANCE = 0.22;
   var JOKER_WEIGHT = 0.6;
   /* Special squares: land on one to jump forward (reward) or slide back (penalty). */
-  /* Gifts on 7, 17, ..., 87 and question marks on 12, 22, ..., 92 (a gift can give up to 7, so none sits close to the finish). */
+  /* Gifts on 7, 17, ..., 67 and question marks on 12, 22, ..., 72 (a gift can give up to 7, so none sits close to the finish). */
   var SPECIAL = {};
   for (var sq = 7; sq + 7 < FINISH; sq += 10) SPECIAL[sq] = 'gift';
   for (sq = 12; sq < FINISH; sq += 10) SPECIAL[sq] = 'q';
@@ -602,7 +602,7 @@
   function geometry(wide) {
     var key = wide ? 'w' : 'n';
     if (geoCache[key]) return geoCache[key];
-    var c = wide ? { W: 1000, rows: 7, g: 130, m: 112, A: 16, k: 4 } : { W: 600, rows: 11, g: 90, m: 86, A: 8, k: 3 };
+    var c = wide ? { W: 1000, rows: 6, g: 135, m: 115, A: 17, k: 4 } : { W: 600, rows: 9, g: 92, m: 88, A: 8, k: 3 };
     var pts = [], i, j, q;
     for (i = 0; i < c.rows; i++) {
       var y = -i * c.g, right = i % 2 === 0;
@@ -681,7 +681,7 @@
     var G = geometry(mq.matches), r = G.r;
     var at = {};
     players.forEach(function (p, i) { (at[p.pos] = at[p.pos] || []).push(i); });
-    var h = '<svg viewBox="0 0 ' + G.W + ' ' + G.H + '" role="img" aria-label="מסלול בצורת נחש, מהזנב (התחלה) עד הראש (משבצת 100)">' + G.st;
+    var h = '<svg viewBox="0 0 ' + G.W + ' ' + G.H + '" role="img" aria-label="מסלול בצורת נחש, מהזנב (התחלה) עד הראש (משבצת 80)">' + G.st;
     for (var n = 1; n <= FINISH; n++) {
       var c = G.cells[n], list = at[n] || [];
       var sp = SPECIAL[n] || '';
