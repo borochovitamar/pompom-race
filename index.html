@@ -18,10 +18,6 @@
     --scale-b: #d3ecbc;
     --scale-num: #35552d;
     --tongue: #d7263d;
-    --good: #1fa35c;
-    --good-ring: #ffd23f;
-    --bad: #e0393f;
-    --bad-ring: #6e0f12;
     --bg: #eef1f6;
     --fg: #1b2333;
     --muted: #58637a;
@@ -139,16 +135,20 @@
   .sc { fill: var(--scale-a); stroke: var(--snake-edge); stroke-width: 2; }
   .sc.b { fill: var(--scale-b); }
   .sc.fin { fill: var(--fin); }
-  .sc.good { fill: var(--good); stroke: var(--good-ring); stroke-width: 5; }
-  .sc.bad { fill: var(--bad); stroke: var(--bad-ring); stroke-width: 5; }
+  .sc.gift { fill: #fff1c2; stroke: #e0a100; stroke-width: 5; }
+  .sc.q { fill: #243049; stroke: #0b0f1a; stroke-width: 5; }
+  .snum.dark { fill: #5a3d00; }
   .snum.on { fill: #ffffff; }
-  .badge-good { fill: var(--good-ring); stroke: #7a5a00; stroke-width: 2; }
-  .badge-bad { fill: #1b1b1b; stroke: #ffffff; stroke-width: 2; }
-  .badge-t { font-family: var(--font-body); font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+  .qmark { fill: #ffd23f; font-family: var(--font-display); font-weight: 700; text-anchor: middle; dominant-baseline: central; }
   .legend { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-weight: 700; }
-  .lg { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; color: #ffffff; }
-  .lg.good { background: var(--good); box-shadow: inset 0 0 0 3px var(--good-ring); }
-  .lg.bad { background: var(--bad); box-shadow: inset 0 0 0 3px var(--bad-ring); }
+  .lg { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; }
+  .lg.gift { background: #fff1c2; color: #5a3d00; box-shadow: inset 0 0 0 3px #e0a100; }
+  .lg.q { background: #243049; color: #ffffff; box-shadow: inset 0 0 0 3px #0b0f1a; }
+  .lg.q b { color: #ffd23f; font-size: 1.2em; }
+  .taskbox { border-radius: 12px; padding: 14px 16px; background: #fff1c2; color: #3d2a00; box-shadow: inset 0 0 0 3px #e0a100; display: flex; flex-direction: column; gap: 8px; }
+  .tk-title { font-family: var(--font-display); font-size: 1.15rem; }
+  .tk-text { font-size: 1.3rem; font-weight: 700; }
+  .taskbox button:not(.primary) { background: #ffffff; color: #3d2a00; border-color: #e0a100; }
   .snum { fill: var(--scale-num); font-family: var(--font-body); font-weight: 700; text-anchor: middle; dominant-baseline: central; }
   .spawn circle { fill: var(--k); stroke: #ffffff; stroke-width: 3; }
   .spawn.me circle { stroke: var(--accent); stroke-width: 5; }
@@ -216,8 +216,14 @@
       <div id="status" role="status" aria-live="polite"></div>
       <button id="next" class="primary" type="button" hidden>התור הבא</button>
     </div>
+    <div id="taskBox" class="taskbox" hidden>
+      <div class="tk-title">🎁 משימת מתנה</div>
+      <div id="taskText" class="tk-text"></div>
+      <div id="taskBtns" class="top"><button id="taskDone" class="primary" type="button">עשיתי! 3 צעדים קדימה</button><button id="taskSkip" type="button">לא הצלחתי</button></div>
+      <div id="taskWait"></div>
+    </div>
     <div id="cups" class="cups"></div>
-    <div class="legend"><span class="lg good">★ +3 פרס: קופצים 3 קדימה</span><span class="lg bad">! −3 עונש: מחליקים 3 אחורה</span></div>
+    <div class="legend"><span class="lg gift">🎁 מתנה: עושים משימה, ואם הצלחתם קדימה 3</span><span class="lg q"><b>?</b> סימן שאלה: חוזרים אחורה 1 עד 3</span></div>
     <div id="board" class="board" aria-label="לוח המשחק"></div>
     <div id="startbar" class="startbar"></div>
   </section>
@@ -230,7 +236,9 @@
       <li>כל פונפון רגיל בצבע של השחקן שווה צעד אחד. כל פונפון גדול בצבע שלו שווה 3 צעדים.</li>
       <li>פונפון ורוד הוא ג'וקר וסופר לכל השחקנים, בגודל רגיל או גדול.</li>
       <li>צריך להגיע לסוף בדיוק. אם נשארו צעדים אחרי משבצת 65, החייל חוזר אחורה את מה שנשאר.</li>
-      <li>משבצות פרס (ירוקות עם כוכב, +3) מקפיצות 3 משבצות קדימה. משבצות עונש (אדומות עם סימן קריאה, −3) מחליקות 3 משבצות אחורה. הן פועלות רק כשנוחתים עליהן בסוף התור.</li>
+      <li>משבצת מתנה 🎁: מקבלים משימה קטנה. מי שעושה אותה מתקדם 3 משבצות, ומי שלא נשאר במקום.</li>
+      <li>משבצת סימן שאלה ?: הפתעה! חוזרים אחורה 1, 2 או 3 משבצות, בהגרלה.</li>
+      <li>המשבצות המיוחדות פועלות רק כשנוחתים עליהן בסוף התור.</li>
       <li>שחקני מחשב בוחרים כוס באקראי, כי תוכן הכוסות מוסתר מכולם.</li>
       <li>משחק ברשת: אחד פותח חדר ומקבל קוד של 4 תווים, והשאר מצטרפים עם הקוד מהמכשיר שלהם. כל שחקן בוחר כוס רק בתור שלו, וכולם רואים את אותו לוח.</li>
     </ul>
@@ -260,7 +268,16 @@
   var BIG_CHANCE = 0.22;
   var JOKER_WEIGHT = 0.6;
   /* Special squares: land on one to jump forward (reward) or slide back (penalty). */
-  var SPECIAL = { 7: 3, 17: 3, 27: 3, 37: 3, 47: 3, 57: 3, 12: -3, 22: -3, 32: -3, 42: -3, 52: -3, 62: -3 };
+  var SPECIAL = { 7: 'gift', 17: 'gift', 27: 'gift', 37: 'gift', 47: 'gift', 57: 'gift', 12: 'q', 22: 'q', 32: 'q', 42: 'q', 52: 'q', 62: 'q' };
+  var GIFT = 3;
+  var TASKS = [
+    'לקפוץ 5 פעמים במקום', 'לעמוד על רגל אחת ולספור עד 10', 'לספור אחורה מ־10 עד 0',
+    'לעשות לכולם פרצוף מצחיק', 'לחקות קול של חיה, והשאר מנחשים איזו', 'למחוא כפיים 10 פעמים מהר',
+    'להגיד 3 מילים שמתחילות באות מ', 'להגיד את שמות כל המשתתפים מהר', 'לשיר שורה משיר שכולם מכירים',
+    'להגיד 3 דברים בצבע ירוק', 'לגעת באצבעות הרגליים 5 פעמים', 'לספר בדיחה קצרה',
+    'להגיד 3 חיות שחיות בים', 'לסובב את הידיים כמו טחנת רוח 10 פעמים', 'להגיד את האותיות מ־א עד ט'
+  ];
+  var task = '';
   var CUP_SVG = '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M19 8h22l11 42H8z" fill="var(--cup)"/><path d="M19 8h22l1.5 6h-25z" fill="var(--cup-hi)"/><rect x="6" y="50" width="48" height="5" rx="2.5" fill="var(--cup-edge)"/></svg>';
 
   var mq = window.matchMedia('(min-width: 720px)');
@@ -381,15 +398,20 @@
     var m = steps === 0 ? name + ' נשאר במקום.'
       : back ? name + ' הגיע לסוף וחזר ' + back + ' צעדים אחורה, למשבצת ' + landed + '.'
       : name + ' התקדם למשבצת ' + landed + '.';
-    if (bonus > 0) m += ' משבצת פרס! קופץ ' + bonus + ' קדימה למשבצת ' + pos + '.';
-    else if (bonus < 0) m += ' משבצת עונש! מחליק ' + (-bonus) + ' אחורה למשבצת ' + pos + '.';
+    if (bonus < 0) m += ' סימן שאלה! חוזר ' + (-bonus) + ' אחורה למשבצת ' + pos + '.';
     return m;
   }
-  function bonusAt(pos, steps) { return steps > 0 ? (SPECIAL[pos] || 0) : 0; }
+  function giftMsg(name, ok, pos) {
+    return ok ? name + ' עשה את המשימה וקיבל ' + GIFT + ' צעדים קדימה. עכשיו במשבצת ' + pos + '.'
+      : name + ' לא עשה את המשימה ונשאר במשבצת ' + pos + '.';
+  }
+  function specialAt(pos, steps) { return steps > 0 ? (SPECIAL[pos] || '') : ''; }
+  function qBack() { return -(1 + Math.floor(Math.random() * 3)); }
+  function randTask() { return TASKS[Math.floor(Math.random() * TASKS.length)]; }
   /* Animate the jump or slide of a special square; returns false if the game moved on meanwhile. */
-  async function slide(p, bonus, alive) {
+  async function slide(p, bonus, alive, note) {
     if (!bonus) return true;
-    msg = bonus > 0 ? p.name + ' נחת על משבצת פרס!' : p.name + ' נחת על משבצת עונש!';
+    msg = note || (bonus > 0 ? p.name + ' עשה את המשימה!' : p.name + ' נחת על סימן שאלה!');
     statusEl.textContent = msg;
     await sleep(600);
     if (!alive()) return false;
@@ -421,10 +443,28 @@
       await sleep(170);
       if (g !== gid) return;
     }
-    var landed = p.pos, bonus = bonusAt(landed, steps);
+    var landed = p.pos, kind = specialAt(landed, steps);
+    if (kind === 'gift') {
+      task = randTask();
+      phase = 'task';
+      msg = p.name + ' נחת על מתנה! 🎁';
+      render();
+      scrollToPos(p.pos);
+      if (p.type === 'computer') {
+        await sleep(2400);
+        if (g !== gid) return;
+        resolveTask(true);
+      }
+      return;
+    }
+    var bonus = kind === 'q' ? qBack() : 0;
     if (!(await slide(p, bonus, function () { return g === gid; }))) return;
+    finishLocal(p, moveMsg(p.name, steps, back, landed, bonus, p.pos), g);
+  }
+
+  async function finishLocal(p, text, g) {
     scrollToPos(p.pos);
-    msg = moveMsg(p.name, steps, back, landed, bonus, p.pos);
+    msg = text;
     if (p.pos === FINISH) {
       phase = 'win';
       render();
@@ -437,6 +477,16 @@
       if (g !== gid) return;
       nextTurn();
     }
+  }
+
+  async function resolveTask(ok) {
+    if (phase !== 'task') return;
+    if (online) { onlineTask(ok); return; }
+    var p = players[cur], g = gid;
+    phase = 'moving';
+    render();
+    if (!(await slide(p, ok ? GIFT : 0, function () { return g === gid; }))) return;
+    finishLocal(p, giftMsg(p.name, ok, p.pos), g);
   }
 
   function nextTurn() {
@@ -456,7 +506,7 @@
   }
 
   function renderCups() {
-    var open = phase === 'reveal' || phase === 'moving' || phase === 'after' || phase === 'win';
+    var open = phase === 'reveal' || phase === 'moving' || phase === 'after' || phase === 'win' || phase === 'task';
     var canPick = phase === 'pick' && isMine(cur);
     var color = players[cur].color;
     var h = '';
@@ -570,14 +620,13 @@
     var h = '<svg viewBox="0 0 ' + G.W + ' ' + G.H + '" role="img" aria-label="מסלול בצורת נחש, מהזנב (התחלה) עד הראש (משבצת 65)">' + G.st;
     for (var n = 1; n <= FINISH; n++) {
       var c = G.cells[n], list = at[n] || [];
-      var sp = SPECIAL[n] || 0;
-      h += '<g data-n="' + n + '"><circle class="sc' + (n % 2 ? '' : ' b') + (n === FINISH ? ' fin' : '') + (sp > 0 ? ' good' : sp < 0 ? ' bad' : '') + '" cx="' + f1(c.x) + '" cy="' + f1(c.y) + '" r="' + f1(r) + '"/>';
-      if (sp) {
-        h += '<text class="snum on" x="' + f1(c.x) + '" y="' + f1(c.y - r * 0.3) + '" font-size="' + f1(r * 0.48) + '">' + n + '</text>' +
-          '<text class="snum on" x="' + f1(c.x) + '" y="' + f1(c.y + r * 0.38) + '" font-size="' + f1(r * 0.55) + '">' + (sp > 0 ? '+' + sp : '−' + (-sp)) + '</text>';
-        var bx = c.x + r * 0.78, by = c.y - r * 0.78, br = r * 0.4;
-        h += '<circle class="' + (sp > 0 ? 'badge-good' : 'badge-bad') + '" cx="' + f1(bx) + '" cy="' + f1(by) + '" r="' + f1(br) + '"/>' +
-          '<text class="badge-t" x="' + f1(bx) + '" y="' + f1(by) + '" font-size="' + f1(br * 1.3) + '" fill="' + (sp > 0 ? '#5a3d00' : '#ffffff') + '">' + (sp > 0 ? '★' : '!') + '</text>';
+      var sp = SPECIAL[n] || '';
+      h += '<g data-n="' + n + '"><circle class="sc' + (n % 2 ? '' : ' b') + (n === FINISH ? ' fin' : '') + (sp ? ' ' + sp : '') + '" cx="' + f1(c.x) + '" cy="' + f1(c.y) + '" r="' + f1(r) + '"/>';
+      if (sp === 'gift') {
+        h += '<text class="snum dark" x="' + f1(c.x) + '" y="' + f1(c.y - r * 0.66) + '" font-size="' + f1(r * 0.34) + '">' + n + '</text>' + giftIcon(c.x, c.y + r * 0.2, r * 1.15);
+      } else if (sp === 'q') {
+        h += '<text class="snum on" x="' + f1(c.x) + '" y="' + f1(c.y - r * 0.66) + '" font-size="' + f1(r * 0.34) + '">' + n + '</text>' +
+          '<text class="qmark" x="' + f1(c.x) + '" y="' + f1(c.y + r * 0.14) + '" font-size="' + f1(r * 1.15) + '">?</text>';
       } else if (n === FINISH) {
         h += '<text class="snum" x="' + f1(c.x) + '" y="' + f1(c.y - r * 0.18) + '" font-size="' + f1(r * 0.62) + '">' + n + '</text>' +
           '<text class="snum" x="' + f1(c.x) + '" y="' + f1(c.y + r * 0.45) + '" font-size="' + f1(r * 0.36) + '">סיום</text>';
@@ -597,6 +646,15 @@
     startEl.innerHTML = '<span class="slabel">התחלה (זנב הנחש)</span>' + (at[0] || []).map(pawnHtml).join('');
   }
 
+  /* A small gift box (box, lid, ribbon, bow) centred at x,y; s is its width. */
+  function giftIcon(x, y, s) {
+    function rect(rx, ry, w, hh, fill) { return '<rect x="' + f1(x + rx * s) + '" y="' + f1(y + ry * s) + '" width="' + f1(w * s) + '" height="' + f1(hh * s) + '" rx="' + f1(s * 0.04) + '" fill="' + fill + '"/>'; }
+    return '<ellipse cx="' + f1(x - s * 0.16) + '" cy="' + f1(y - s * 0.4) + '" rx="' + f1(s * 0.16) + '" ry="' + f1(s * 0.1) + '" fill="none" stroke="#e0a100" stroke-width="' + f1(s * 0.08) + '"/>' +
+      '<ellipse cx="' + f1(x + s * 0.16) + '" cy="' + f1(y - s * 0.4) + '" rx="' + f1(s * 0.16) + '" ry="' + f1(s * 0.1) + '" fill="none" stroke="#e0a100" stroke-width="' + f1(s * 0.08) + '"/>' +
+      rect(-0.45, -0.12, 0.9, 0.52, '#e0393f') + rect(-0.52, -0.3, 1.04, 0.2, '#f2646a') +
+      rect(-0.08, -0.3, 0.16, 0.7, '#ffc21a') + rect(-0.52, 0.06, 1.04, 0.12, '#ffc21a');
+  }
+
   function isMine(i) {
     var p = players[i];
     if (!p) return false;
@@ -614,6 +672,13 @@
     renderPlayers();
     statusEl.textContent = msg;
     nextBtn.hidden = !(phase === 'after' && isMine(cur));
+    $('taskBox').hidden = phase !== 'task';
+    if (phase === 'task') {
+      var tp = players[cur];
+      $('taskText').textContent = tp.name + ': ' + task;
+      $('taskBtns').hidden = !isMine(cur);
+      $('taskWait').textContent = isMine(cur) ? '' : tp.type === 'computer' ? 'המחשב עושה את המשימה…' : 'מחכים ש' + tp.name + ' יעשה את המשימה…';
+    }
     renderCups();
     renderBoard();
   }
@@ -854,33 +919,41 @@
       var from = clampPos(mv.from), steps = Math.max(0, Math.min(200, Number(mv.steps) || 0));
       var final = players[cur].pos;
       players[cur].pos = from;
-      phase = 'reveal';
-      msg = String(mv.reveal || '');
-      render();
-      sleep(1500).then(async function () {
-        if (tok !== animTok) return;
-        phase = 'moving';
-        var p = players[cur], dir = 1;
-        for (var s = 0; s < steps; s++) {
-          if (dir === 1 && p.pos === FINISH) dir = -1;
-          p.pos += dir;
-          renderPlayers();
-          renderBoard();
-          await sleep(170);
+      (async function () {
+        var p = players[cur];
+        if (!mv.noReveal) {
+          phase = 'reveal';
+          msg = String(mv.reveal || '');
+          render();
+          await sleep(1500);
           if (tok !== animTok) return;
+          phase = 'moving';
+          var dir = 1;
+          for (var s = 0; s < steps; s++) {
+            if (dir === 1 && p.pos === FINISH) dir = -1;
+            p.pos += dir;
+            renderPlayers();
+            renderBoard();
+            await sleep(170);
+            if (tok !== animTok) return;
+          }
+        } else {
+          phase = 'moving';
+          render();
         }
         var bonus = Math.max(-5, Math.min(5, Math.round(Number(mv.bonus) || 0)));
         if (!(await slide(p, bonus, function () { return tok === animTok; }))) return;
         p.pos = final;
         finishShow(g);
-      });
+      })();
     } else {
       finishShow(g);
     }
   }
 
   function finishShow(g) {
-    phase = g.phase === 'win' ? 'win' : g.phase === 'after' ? 'after' : 'pick';
+    phase = g.phase === 'win' ? 'win' : g.phase === 'after' ? 'after' : g.phase === 'task' ? 'task' : 'pick';
+    if (phase === 'task') task = String((g.move && g.move.task) || '').slice(0, 120);
     if (phase === 'pick') msg = isMine(cur) ? 'תורך! ' + players[cur].name + ', בחר כוס.' : players[cur].name + ' בוחר כוס…';
     else msg = String(g.msg || '');
     render();
@@ -901,18 +974,35 @@
       if (dir === -1) back++;
       pos += dir;
     }
-    var landed = pos, bonus = bonusAt(landed, t.steps);
+    var landed = pos, kind = specialAt(landed, t.steps);
+    var bonus = kind === 'q' ? qBack() : 0;
     pos = clampPos(landed + bonus);
-    var end = moveMsg(p.name, t.steps, back, landed, bonus, pos);
+    var end = kind === 'gift' ? p.name + ' נחת על מתנה! 🎁' : moveMsg(p.name, t.steps, back, landed, bonus, pos);
     var ps = (Array.isArray(g.players) ? g.players : []).map(function (x) { return Object.assign({}, x); });
     ps[cur].pos = pos;
     var seq = (Number(g.seq) || 0) + 1;
     var ng = Object.assign({}, g, {
-      players: ps, phase: pos === FINISH ? 'win' : 'after', status: pos === FINISH ? 'done' : 'playing', seq: seq, msg: end,
-      move: { seq: seq, picked: i, from: p.pos, steps: t.steps, bonus: bonus, reveal: reveal, cups: cs.map(function (a) { return { p: a }; }) }
+      players: ps, phase: pos === FINISH ? 'win' : kind === 'gift' ? 'task' : 'after', status: pos === FINISH ? 'done' : 'playing', seq: seq, msg: end,
+      move: { seq: seq, picked: i, from: p.pos, steps: t.steps, bonus: bonus, task: kind === 'gift' ? randTask() : '', reveal: reveal, cups: cs.map(function (a) { return { p: a }; }) }
     });
     try { await gameRef(online.code).set(ng); }
     catch (e) { phase = 'pick'; render(); statusEl.textContent = 'לא הצלחתי לשמור את הבחירה. ' + writeHint(e); }
+  }
+
+  async function onlineTask(ok) {
+    var g = online && online.g;
+    if (!g || g.phase !== 'task' || !isMine(cur)) return;
+    var landed = players[cur].pos, bonus = ok ? GIFT : 0, pos = clampPos(landed + bonus);
+    var ps = (Array.isArray(g.players) ? g.players : []).map(function (x) { return Object.assign({}, x); });
+    ps[cur].pos = pos;
+    var seq = (Number(g.seq) || 0) + 1;
+    var ng = Object.assign({}, g, {
+      players: ps, phase: 'after', seq: seq, msg: giftMsg(players[cur].name, ok, pos),
+      move: Object.assign({}, g.move || {}, { seq: seq, from: landed, steps: 0, bonus: bonus, task: '', noReveal: true })
+    });
+    $('taskBtns').hidden = true;
+    try { await gameRef(online.code).set(ng); }
+    catch (e) { $('taskBtns').hidden = false; statusEl.textContent = 'לא הצלחתי לשמור. ' + writeHint(e); }
   }
 
   async function onlineNext() {
@@ -945,6 +1035,8 @@
     render();
   });
   nextBtn.addEventListener('click', nextTurn);
+  $('taskDone').addEventListener('click', function () { resolveTask(true); });
+  $('taskSkip').addEventListener('click', function () { resolveTask(false); });
   cupsEl.addEventListener('click', function (e) {
     var b = e.target.closest('button.cup');
     if (b) pickCup(Number(b.dataset.i));
