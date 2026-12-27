@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>משחק הפרחים</title>
+<meta name="claude:search" content="משחק מזל ומשימות בעברית לשניים עד שישה שחקנים: שדה של 70 פרחים סגורים, ובתוכם, על הגבעול או מתחת מסתתרים פרפר, זחל, חיפושית, דבורה, נמלה וחילזון. כל שחקן בוחר חיה, פותח פרח בכל תור וצובר נקודות כשהוא מוצא אותה, ופרחי בונוס נותנים משימות. אפשר לשחק מול המחשב. Hebrew flower game with hidden bugs and bonus tasks.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Fredoka:wght@500;600&display=swap">
+<style>
+  /* Two screens: a menu under an illustrated meadow, and the garden (sticky score strip, then 70 flowers). One daylight palette in every theme. */
+  :root {
+    color-scheme: light;
+    --sky: #bfe8fb; --grass: #78b243; --grass-2: #7bbf45; --deep: #2f7d3a;
+    --ink: #16351f; --soft: #48624d; --card: #fffdf4; --line: #cfdcb8; --hot: #d3341f;
+    --display: "Fredoka", "Arial Rounded MT Bold", system-ui, sans-serif;
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; min-height: 100vh; background: var(--grass); color: var(--ink); font: 17px/1.5 "Assistant", system-ui, Arial, sans-serif; overflow-x: clip; }
+  h1, h2, h3, p { margin: 0; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1.1; }
+  h1 { font-size: clamp(40px, 11vw, 60px); }
+  h2 { font-size: 23px; }
+  button, select, input { font: inherit; font-size: 16px; color: var(--ink); background: #fff; border: 2px solid var(--line); border-radius: 12px; min-height: 46px; padding: 0 14px; }
+  button { cursor: pointer; font-weight: 700; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.go { background: var(--hot); border-color: var(--hot); color: #fff; font-family: var(--display); font-size: 20px; min-height: 54px; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  svg { display: block; width: 100%; height: auto; }
+
+  #hero { background: linear-gradient(#8fd6f7, var(--sky) 60%, #e9f7e0); text-align: center; padding-top: 22px; overflow: hidden; }
+  #hero h1, #hero p { position: relative; z-index: 1; }
+  #hero p { font-size: 18px; font-weight: 600; padding: 4px 16px 0; }
+  #scene { max-width: 900px; margin: 0 auto; }
+  #scene > svg { overflow: visible; }
+  #hero p, #taskText { text-wrap: balance; }
+  .menu { max-width: 900px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 16px; }
+  @media (min-width: 760px) { .menu { grid-template-columns: 1fr 1fr; align-items: start; } .menu .full { grid-column: 1 / -1; } }
+  .panel { background: var(--card); border-radius: 20px; padding: 18px; display: grid; gap: 12px; box-shadow: 0 5px 0 rgba(22, 53, 31, .16); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .field { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 600; }
+  .prow { display: grid; grid-template-columns: minmax(0, 1fr) 7em; gap: 8px; }
+  .hint { color: var(--soft); font-size: 15px; }
+  .err { color: #b32210; font-weight: 700; }
+  .rules { padding-inline-start: 1.2em; margin: 0; display: grid; gap: 6px; }
+
+  #game { min-height: 100vh; }
+  #strip { position: sticky; top: 0; z-index: 5; background: var(--deep); color: #fff; padding: 8px 10px 10px; box-shadow: 0 3px 0 rgba(22, 53, 31, .25); }
+  #strip .in { max-width: 1240px; margin: 0 auto; display: grid; gap: 8px; }
+  #status { font-family: var(--display); font-weight: 600; font-size: 19px; flex: 1; line-height: 1.2; }
+  #strip .row { flex-wrap: nowrap; }
+  #strip .row button { min-height: 44px; padding: 0 12px; font-size: 15px; background: transparent; color: #fff; border-color: rgba(255, 255, 255, .5); flex: none; }
+  #scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
+  .sc { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 3px; background: rgba(255, 255, 255, .16); border-radius: 12px; padding: 4px 6px; font-size: 14px; line-height: 1.2; }
+  .sc b { font-family: var(--display); font-size: 21px; }
+  .sc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sc.cur { background: #fff; color: var(--ink); }
+
+  #garden { max-width: 1240px; margin: 0 auto; padding: 10px 6px 28px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  @media (min-width: 560px) { #garden { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+  @media (min-width: 1000px) { #garden { grid-template-columns: repeat(14, minmax(0, 1fr)); padding-top: 24px; } }
+  .fl { scroll-margin: 160px 0 20px; background: none; border: 0; border-radius: 14px; padding: 0; min-height: 0; display: block; }
+  .fl:disabled { opacity: 1; }
+  .fl.done { background: rgba(255, 255, 255, .5); box-shadow: inset 0 0 0 2px var(--c); }
+  .fl.peek { background: #fff; box-shadow: 0 0 0 4px var(--hot); position: relative; z-index: 1; }
+  @media (hover: hover) { #garden.mine .fl:not(:disabled):hover svg { transform: translateY(-3px) scale(1.06); } }
+
+  #peek { position: fixed; inset-inline: 0; margin: 0 auto; width: min(92vw, 350px); z-index: 10; background: var(--card); border: 0; border-radius: 24px; padding: 8px 16px 16px; text-align: center; box-shadow: 0 0 0 5px var(--c), 0 14px 40px rgba(0, 0, 0, .35); display: grid; justify-items: center; }
+  #peek.up { top: 124px; } #peek.down { bottom: 18px; }
+  #peek svg { width: 190px; }
+  #peek h3 { font-size: 24px; }
+  #task { position: fixed; inset-inline: 0; bottom: 18px; margin: 0 auto; width: min(92vw, 400px); z-index: 10; background: #fff3c4; border-radius: 24px; padding: 10px 18px 18px; text-align: center; box-shadow: 0 0 0 5px #e0a100, 0 14px 40px rgba(0, 0, 0, .35); display: grid; gap: 8px; justify-items: center; }
+  #taskPic { width: 120px; }
+  #task h3 { font-size: 21px; }
+  #taskText { font-size: 23px; font-weight: 700; line-height: 1.3; }
+  #taskLevel { font-weight: 700; }
+  #taskBtns { justify-content: center; }
+  #taskBtns button { min-height: 54px; }
+  .petals { transform-box: fill-box; transform-origin: center; }
+  #peek .petals { animation: bloom .45s ease-out both; }
+  #peek .bug { animation: pop .35s .35s ease-out both; }
+  @keyframes bloom { from { transform: scale(.25); } }
+  @keyframes pop { from { opacity: 0; } }
+
+  #choose, #win { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; display: grid; gap: 16px; text-align: center; }
+  #tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+  .tile { background: var(--card); border: 4px solid var(--c); border-radius: 20px; padding: 8px 8px 12px; display: grid; justify-items: center; line-height: 1.25; }
+  .tile svg { width: 100%; max-width: 128px; }
+  .tile strong { font-family: var(--display); font-size: 20px; font-weight: 600; }
+  .rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; text-align: start; }
+  .rank li { display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; background: var(--card); border-radius: 16px; padding: 6px 14px; font-weight: 700; }
+  .rank li:first-child { box-shadow: 0 0 0 4px var(--hot); }
+  .rank b { font: 600 26px var(--display); }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<main id="menu">
+  <div id="hero">
+    <h1>משחק הפרחים</h1>
+    <p>מי מסתתר בפרח? מוצאים את החיה שלכם וצוברים נקודות</p>
+    <div id="scene"></div>
+  </div>
+  <div class="menu">
+    <section class="panel" id="local">
+      <h2>משחק על מכשיר אחד</h2>
+      <label class="field" for="count">מספר שחקנים <select id="count"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <div id="rows" style="display:grid;gap:8px"></div>
+      <label class="field" for="target">מנצחים ב־ <select id="target"><option value="10">10 נקודות (קצר)</option><option value="20">20 נקודות</option><option value="30" selected>30 נקודות</option></select></label>
+      <button class="go" id="start" type="button">מתחילים</button>
+    </section>
+    <section class="panel" id="onlineBox">
+      <h2>משחק ברשת</h2>
+      <p class="hint" id="netNote"></p>
+      <div id="netForm" hidden style="display:grid;gap:12px">
+        <label class="field" for="myName">השם שלי <input id="myName" maxlength="12" autocomplete="off" style="width:60%"></label>
+        <button id="create" type="button">פתיחת חדר חדש</button>
+        <div class="row" style="flex-wrap:nowrap"><input id="code" maxlength="4" placeholder="קוד חדר" aria-label="קוד חדר" autocomplete="off" dir="ltr" style="width:50%;text-transform:uppercase"><button id="join" type="button" style="flex:1">הצטרפות</button></div>
+        <button id="resume" type="button" hidden></button>
+      </div>
+      <p class="err" id="netErr" role="alert"></p>
+    </section>
+    <section class="panel" id="lobby" hidden>
+      <h2>חדר <span id="lobbyCode" dir="ltr"></span></h2>
+      <p class="hint">שלחו לחברים את הקישור לחדר. הם כותבים שם ומצטרפים, עד 6 שחקנים.</p>
+      <button id="share" type="button">שליחת קישור לחברים</button>
+      <ol id="seats" class="rules"></ol>
+      <label class="field" for="netTarget" id="netTargetRow">מנצחים ב־ <select id="netTarget"><option value="10">10 נקודות (קצר)</option><option value="20">20 נקודות</option><option value="30" selected>30 נקודות</option></select></label>
+      <p id="lobbyMsg" class="hint" role="status"></p>
+      <button class="go" id="netStart" type="button">מתחילים</button>
+      <button id="leave" type="button">יציאה מהחדר</button>
+    </section>
+    <section class="panel full">
+      <h2>איך משחקים</h2>
+      <ul class="rules">
+        <li>בהתחלה כל שחקן בוחר חיה. יש חיות לבחירה כמספר השחקנים.</li>
+        <li>בשדה 70 פרחים סגורים. לכל חיה יש אותו מספר פרחים, וכל השאר הם פרחי בונוס.</li>
+        <li>בכל תור פותחים פרח אחד. מצאתם את החיה שלכם? קיבלתם נקודה והפרח נשאר פתוח.</li>
+        <li>מצאתם חיה של מישהו אחר? הפרח נסגר, וכל הפרחים הסגורים מתערבבים.</li>
+        <li>פרח בונוס נותן משימה. ככל שהיא קשה יותר מקבלים יותר נקודות, מ־1 עד 7. מי שלא מצליח לא מקבל נקודות, והפרחים מתערבבים.</li>
+        <li>כשנגמרים הפרחים של אחת החיות, צומח שדה חדש והנקודות נשמרות.</li>
+        <li>הפרפר והדבורה בתוך הפרח, הזחל על הגבעול, החיפושית על העלה, והנמלה והחילזון מתחת לפרח.</li>
+        <li>מנצח מי שמגיע ראשון למספר הנקודות שנבחר.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<main id="choose" hidden>
+  <h2 id="chooseTitle" role="status"></h2>
+  <div id="tiles"></div>
+  <button class="quit" type="button">חזרה לתפריט</button>
+</main>
+
+<main id="game" hidden>
+  <div id="strip"><div class="in">
+    <div class="row"><div id="status" role="status"></div><button id="skip" type="button" hidden>דילוג</button><button id="mute" type="button"></button><button class="quit" type="button">יציאה</button></div>
+    <div id="scores"></div>
+  </div></div>
+  <div id="garden"></div>
+  <button id="peek" type="button" hidden></button>
+  <div id="task" role="dialog" aria-labelledby="taskWho" hidden>
+    <div id="taskPic"></div>
+    <h3 id="taskWho"></h3>
+    <p id="taskText"></p>
+    <p id="taskLevel"></p>
+    <div id="taskBtns" class="row"><button class="go" id="taskYes" type="button">הצלחתי!</button><button id="taskNo" type="button">לא הצלחתי</button></div>
+    <p id="taskWait" class="hint"></p>
+  </div>
+</main>
+
+<main id="win" hidden>
+  <h1 id="winTitle" style="font-size:40px"></h1>
+  <div id="winPic" style="width:190px;margin:0 auto"></div>
+  <ol id="rank" class="rank"></ol>
+  <button class="go" id="again" type="button">משחק נוסף</button>
+  <button class="quit" type="button">חזרה לתפריט</button>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const TOTAL = 70, MAXP = 6;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const rnd = n => Math.floor(Math.random() * n);
+  const load = k => { try { return localStorage.getItem('fl-' + k); } catch (e) { return null; } };
+  const save = (k, v) => { try { v == null ? localStorage.removeItem('fl-' + k) : localStorage.setItem('fl-' + k, v); } catch (e) {} };
+
+  /* ---------- drawing ----------
+     Light comes from the upper left. All gradients live once in #defs and are shared by every drawing. */
+  const f1 = v => Math.round(v * 10) / 10;
+  const seq = (n, f) => Array.from({ length: n }, (_, k) => f(k)).join('');
+  const jit = k => { const v = Math.sin(k * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+  /* Short hairs around an ellipse, for fur. */
+  const fur = (cx, cy, rx, ry, n, len, color, w = .7) => `<path d="${seq(n, k => { const a = k * 2.399, q = Math.sqrt((k + 1) / n), x = cx + rx * q * Math.cos(a), y = cy + ry * q * Math.sin(a), l = len * (.7 + jit(k) * .6); return `M${f1(x)} ${f1(y)}l${f1(Math.cos(a) * l)} ${f1(Math.sin(a) * l + .6)}`; })}" stroke="${color}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+  const both = s => s + `<g transform="scale(-1 1)">${s}</g>`;
+  function butterfly() {
+    const fore = 'M1.5-7C6-19 19-27 29-25 32-20 28-9 22-3 15 2 6 2 1.5-1z', hind = 'M1.5-1C8 0 17 0 21 4 24 11 18 20 11 21 6 19 2 10 1.5 3z';
+    return both(`<path d="${hind}" fill="url(#gWing2)" stroke="#0b0f1c" stroke-width="2.2" stroke-linejoin="round"/><path d="${fore}" fill="url(#gWing)" stroke="#0b0f1c" stroke-width="2.4" stroke-linejoin="round"/>` +
+      `<path d="M2-5Q14-16 28-24M2-4Q14-11 27-14M2-3Q12-5 23-5M8-12Q12-18 21-24M3 1Q12 5 21 8M3 3Q10 11 15 19M3 5Q6 13 9 20" stroke="#0b1b46" stroke-width=".7" fill="none" opacity=".75"/>` +
+      `<path d="M20-24C27-25 30-24 29-20 27-11 25-7 21-3 23-10 25-17 20-24z" fill="#0b0f1c" opacity=".85"/><g fill="#eef4ff"><circle cx="26.5" cy="-20.5" r="1.2"/><circle cx="26" cy="-15.5" r="1"/><circle cx="24.5" cy="-10.5" r=".9"/><circle cx="18.5" cy="11" r=".9"/><circle cx="15.5" cy="16" r=".9"/></g>`) +
+      `<path d="M-.6-12Q-3-20-8-23M.6-12Q3-20 8-23" stroke="#14110f" stroke-width=".8" fill="none"/><circle cx="-8" cy="-23" r="1.1" fill="#14110f"/><circle cx="8" cy="-23" r="1.1" fill="#14110f"/>` +
+      `<ellipse cy="7" rx="2" ry="9.5" fill="url(#gDark)"/><ellipse cy="-4" rx="2.9" ry="5.5" fill="url(#gDark)"/><circle cy="-10.5" r="2.3" fill="#1c1a1f"/>${fur(0, -4, 2, 4, 26, 1.6, '#6d7690', .5)}`;
+  }
+  function caterpillar() {
+    /* A curved body: ten overlapping segments with bands, warts and fine hairs, holding the stem with stubby legs. */
+    const seg = Array.from({ length: 10 }, (_, k) => [2.6 * Math.sin(k * .75), 24 - k * 4.6, 6.6 + Math.sin((k + 1) / 11 * Math.PI) * 1.6]);
+    return seg.map(([x, y, r], k) => (k % 2 ? '' : `<path d="M${f1(x - r + 1)} ${f1(y)}q-4 0-4 2.400M${f1(x + r - 1)} ${f1(y)}q4 0 4 2.4" stroke="#6f8f22" stroke-width="2.4" stroke-linecap="round" fill="none"/>`) +
+      `<path d="${seq(5, j => `M${f1(x - r + 1)} ${f1(y - 2 + j)}l-${f1(3 + jit(k * 5 + j) * 3)} ${f1(j - 3)}M${f1(x + r - 1)} ${f1(y - 2 + j)}l${f1(3 + jit(k * 7 + j) * 3)} ${f1(j - 3)}`)}" stroke="#5c6b2c" stroke-width=".4" fill="none"/>`).join('') +
+      seg.map(([x, y, r], k) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(r)}" ry="4.3" fill="url(#gCat)"/><path d="M${f1(x - r + .8)} ${f1(y + 1.4)}Q${f1(x)} ${f1(y + 4.6)} ${f1(x + r - .8)} ${f1(y + 1.4)}" stroke="#2b330f" stroke-width="1.5" fill="none"/>` +
+        `<circle cx="${f1(x - 3.4)}" cy="${f1(y)}" r="1.1" fill="#ffb21c" stroke="#8a4a00" stroke-width=".3"/><circle cx="${f1(x + 3.4)}" cy="${f1(y)}" r="1.1" fill="#ffb21c" stroke="#8a4a00" stroke-width=".3"/><ellipse cx="${f1(x - 1.5)}" cy="${f1(y - 1.8)}" rx="2.4" ry=".8" fill="#fff" opacity=".4"/>`).join('') +
+      `<path d="M-2-24q-1-4-4-5M3-24q1-4 4-5" stroke="#2b1a10" stroke-width=".8" fill="none"/><ellipse cx=".5" cy="-22" rx="5" ry="4.6" fill="url(#gHead)"/><path d="M.5-26v5M.5-21l-2.5 3M.5-21l2.5 3" stroke="#2b1408" stroke-width=".6" fill="none"/><circle cx="-3" cy="-21" r=".8" fill="#120a05"/><circle cx="4" cy="-21" r=".8" fill="#120a05"/><ellipse cx="-1.5" cy="-24" rx="1.5" ry=".8" fill="#fff" opacity=".45"/>`;
+  }
+  const ladybug = () => both(`<path d="M9-8l6-4 3-4M13 2l7 0 3 4M11 11l5 5 1 5" stroke="#15110f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M2-18q2-5 6-5" stroke="#15110f" stroke-width="1" fill="none"/>`) +
+    `<ellipse cy="-15.5" rx="5" ry="4" fill="#17130f"/><circle cx="-3.5" cy="-17" r="1.1" fill="#efe9d8"/><circle cx="3.5" cy="-17" r="1.1" fill="#efe9d8"/>` +
+    `<path d="M-10.5-8Q-9-16 0-16 9-16 10.5-8 5-5 0-5-5-5-10.5-8z" fill="url(#gDark)"/><path d="M-9.5-9q.5-4 4-5.5-.5 4-4 5.500zM9.5-9q-.5-4-4-5.5.5 4 4 5.500z" fill="#f4efdf"/>` +
+    `<path d="M0-9C10-9 16-1 15.5 6 15 14 8 20 0 20-8 20-15 14-15.5 6-16-1-10-9 0-9z" fill="url(#gLady)" stroke="#4d0a04" stroke-width=".7"/><path d="M0-9V20" stroke="#3d0703" stroke-width=".9"/>` +
+    `<g fill="#17100d"><path d="M-3-8.500Q0-3 3-8.500z"/><ellipse cx="-7" cy="-2" rx="2.7" ry="2.5"/><ellipse cx="7" cy="-2" rx="2.7" ry="2.5"/><ellipse cx="-10.5" cy="6" rx="2.4" ry="2.8"/><ellipse cx="10.5" cy="6" rx="2.4" ry="2.8"/><ellipse cx="-5" cy="12" rx="2.9" ry="2.6"/><ellipse cx="5" cy="12" rx="2.9" ry="2.6"/></g>` +
+    `<path d="M-11-1Q-8-7-3-7.5-7-4-9 1z" fill="#fff" opacity=".6"/><path d="M4-7Q8-6 10-3" stroke="#fff" stroke-width="1" opacity=".4" fill="none"/>`;
+  const bee = () => both(`<path d="M5-5l7-3 3-5M6 0l8 2 3 5M5 3l6 7 0 6" stroke="#20150a" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M1.5-15q2-6 7-7" stroke="#20150a" stroke-width=".9" fill="none"/>`) +
+    `<path d="M0 26L-1.2 21H1.200z" fill="#20150a"/><path d="M0 2C8 2 9 9 7.5 14 6 20 2 23 0 23-2 23-6 20-7.5 14-9 9-8 2 0 2z" fill="url(#gBee)" stroke="#3a2205" stroke-width=".5"/>` +
+    `<g stroke="#24160a" stroke-width="2.3" fill="none"><path d="M-7.6 8Q0 11 7.6 8M-7.4 13Q0 16 7.4 13M-5.2 18Q0 20.5 5.2 18"/></g>${fur(0, 11, 6, 9, 60, 1.8, '#f3cf7a', .45)}` +
+    `<ellipse cy="-13" rx="5" ry="4.2" fill="#2a1c10"/><ellipse cx="-4" cy="-13.5" rx="1.7" ry="2.9" fill="#0d0906"/><ellipse cx="4" cy="-13.5" rx="1.7" ry="2.9" fill="#0d0906"/><ellipse cx="-4.3" cy="-14.5" rx=".5" ry="1" fill="#fff" opacity=".7"/><ellipse cx="3.7" cy="-14.5" rx=".5" ry="1" fill="#fff" opacity=".7"/>` +
+    `<ellipse cy="-3.5" rx="6.8" ry="6.5" fill="#8a5a1a"/>${fur(0, -3.5, 6, 5.6, 150, 2.6, '#d99b33', .7)}${fur(-1.5, -5, 4, 3.6, 50, 2, '#ffdf93', .6)}` +
+    both(`<path d="M4-5C10-14 22-18 27-13 28-7 17-1 5-2.500z" fill="url(#gGlass)" stroke="#5b4a35" stroke-width=".6"/><path d="M4-2C11-2 19 1 19 5 16 9 8 5 4 0z" fill="url(#gGlass)" stroke="#5b4a35" stroke-width=".5"/><path d="M5-4Q15-12 26-13M6-3.500Q16-7 25-9M13-9L16-6M19-11.500L21-8M5-1Q12 2 18 5" stroke="#5b4a35" stroke-width=".4" fill="none"/>`);
+  const ant = () => `<g stroke="#2b140a" stroke-linecap="round" stroke-linejoin="round" fill="none"><g stroke-width="1.1" opacity=".65"><path d="M-1-1l-6-7-6 17M2-2l0-8 3 21M5-2l7-5 5 17"/></g><path stroke-width="1.5" d="M-1 1l-7-5-9 16-3 0M2 2l-1-3-4 13-3 0M5 1l5-5 6 15 3 0"/><path stroke-width="1" d="M17-9l2-9 9-1M19-8l5-7 8 3"/></g>` +
+    `<path d="M20-1l4 2-3 1.500z" fill="#2b140a"/><ellipse cx="-17" cy="-3" rx="11.5" ry="7.6" transform="rotate(-10 -17 -3)" fill="url(#gAnt)"/><path d="M-22-10q-3 6 0 13M-16.5-11q-3 7 0 15M-11.5-10q-2 6 0 11" stroke="#210d05" stroke-width=".7" fill="none" opacity=".8"/><ellipse cx="-19" cy="-6.5" rx="5" ry="1.7" transform="rotate(-10 -19 -6)" fill="#fff" opacity=".5"/>` +
+    `<path d="M-6.5 0l1.5-4 1.8 4z" fill="#4a2411"/><ellipse cx="2" cy="-1" rx="6.5" ry="3.8" fill="url(#gAnt)"/><ellipse cx="7" cy="-3" rx="4" ry="3.6" fill="url(#gAnt)"/><ellipse cx="1" cy="-3" rx="3.5" ry=".9" fill="#fff" opacity=".4"/><ellipse cx="16" cy="-4.5" rx="6.6" ry="5.5" transform="rotate(18 16 -4.5)" fill="url(#gAnt)"/><ellipse cx="17.5" cy="-6" rx="1.4" ry="1.8" fill="#0c0502"/><circle cx="17.1" cy="-6.6" r=".45" fill="#fff"/><ellipse cx="13.5" cy="-7.5" rx="2.5" ry="1" fill="#fff" opacity=".45"/>`;
+  function snail() {
+    const pt = a => { const r = 14.5 * Math.pow(a / (Math.PI * 5.4), 1.25); return [f1(-5 + r * Math.cos(a + .5)), f1(-3 + r * Math.sin(a + .5))]; };
+    const coil = 'M' + Array.from({ length: 70 }, (_, k) => pt(k / 69 * Math.PI * 5.4).join(' ')).join('L');
+    return `<path d="M-29 14Q-18 6-8 8 6 10 12 3 15-3 18-7 21-10 25-8 29-5 27 1 25 9 18 14z" fill="url(#gSlug)" stroke="#5d4a33" stroke-width=".6"/><path d="M-29 14Q-6 11 18 14L19 12.500Q0 9.5-22 11.500z" fill="#8c7352" opacity=".7"/>` +
+      `<g fill="#7b6446" opacity=".55">${seq(34, k => `<ellipse cx="${f1(-20 + jit(k) * 42)}" cy="${f1(10.5 + jit(k + 50) * 2.5)}" rx=".9" ry=".5"/>`)}${seq(16, k => `<circle cx="${f1(18 + jit(k + 9) * 7)}" cy="${f1(-5 + jit(k + 70) * 13)}" r=".5"/>`)}</g>` +
+      `<g stroke="#b79a72" stroke-linecap="round" fill="none"><path stroke-width="1.7" d="M22-8Q21-15 19-19M25-7Q28-13 31-16"/><path stroke-width="1.3" d="M27-2l4 2M26 1l3 3"/></g><circle cx="19" cy="-19.5" r="1.4" fill="#1d140c"/><circle cx="31.2" cy="-16.3" r="1.4" fill="#1d140c"/>` +
+      `<circle cx="-5" cy="-3" r="15" fill="url(#gShell)" stroke="#4b2a10" stroke-width=".7"/><path d="${coil}" fill="none" stroke="#f1cf98" stroke-width="3.2" opacity=".55"/><path d="${coil}" fill="none" stroke="#4b2a10" stroke-width="1.3"/>` +
+      `<path d="${seq(26, k => { const a = k * Math.PI / 13; return `M${f1(-5 + 14.5 * Math.cos(a))} ${f1(-3 + 14.5 * Math.sin(a))}L${f1(-5 + 10 * Math.cos(a + .2))} ${f1(-3 + 10 * Math.sin(a + .2))}`; })}" stroke="#6b3f1a" stroke-width=".5" opacity=".7"/><path d="M-16-8Q-12-16-3-16-11-12-14-5z" fill="#fff" opacity=".45"/>`;
+  }
+  /* The first N creatures are offered in an N-player game. at = [x, y, scale] in the flower's 100x122 box. */
+  const BUGS = [
+    { name: 'פרפר', where: 'בתוך הפרח', c: '#2467d6', at: [50, 38, 1.05], svg: butterfly() },
+    { name: 'זחל', where: 'על הגבעול', c: '#6f9a00', at: [50, 84, 1], svg: caterpillar() },
+    { name: 'חיפושית', where: 'על העלה', c: '#d3341f', at: [71, 80, .9], svg: ladybug() },
+    { name: 'דבורה', where: 'בתוך הפרח', c: '#d19a00', at: [50, 38, 1.05], svg: bee() },
+    { name: 'נמלה', where: 'מתחת לפרח', c: '#5a3420', at: [48, 102, 1], svg: ant() },
+    { name: 'חילזון', where: 'מתחת לפרח', c: '#b0763a', at: [50, 100, 1], svg: snail() }
+  ];
+  /* Petal colours: [light, main, deep] */
+  const TINTS = [['#ff9a86', '#e23a2c', '#8e1512'], ['#ffd0e6', '#ee6fae', '#a82b6c'], ['#ffffff', '#f6eedb', '#cbb68c'], ['#ffd98a', '#f79a1c', '#b65300'], ['#c3ccff', '#6f83e6', '#34449e'], ['#e9c3f8', '#b066d6', '#662a8c']];
+  const stops = (...c) => c.map((x, k) => `<stop offset="${f1(k / (c.length - 1) * 100)}%" stop-color="${x}"/>`).join('');
+  const lin = (id, x2, y2, ...c) => `<linearGradient id="${id}" x2="${x2}" y2="${y2}">${stops(...c)}</linearGradient>`;
+  const rad = (id, ...c) => `<radialGradient id="${id}" cx=".36" cy=".28" r=".8">${stops(...c)}</radialGradient>`;
+  document.body.insertAdjacentHTML('afterbegin', '<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>' +
+    TINTS.map(([a, b, d], k) => lin('gP' + k, 0, 1, a, b, b, d) + lin('gQ' + k, 0, 1, b, b, d) + lin('gT' + k, 1, .6, a, b, d) + lin('gU' + k, 1, .8, b, d)).join('') +
+    lin('gStem', 1, 0, '#8fc765', '#4d8f3c', '#275a27') + lin('gLeafA', .6, 1, '#8ccc62', '#3f8a3a', '#1f5a2a') + lin('gLeafB', .3, 1, '#6db653', '#2f7534', '#184a24') +
+    '<radialGradient id="gSun"><stop offset="0" stop-color="#fffbe0"/><stop offset=".3" stop-color="#fff0a6"/><stop offset="1" stop-color="#fff0a6" stop-opacity="0"/></radialGradient>' + lin('gHill1', 0, 1, '#b9d9b4', '#9ccb8c') + lin('gHill2', 0, 1, '#9fcf76', '#7fb955') + lin('gHill3', 0, .8, '#8cc653', '#78b243') +
+    rad('gEye', '#ffe883', '#f2b01e', '#9a5a08') + lin('gGold', .6, 1, '#fff3a8', '#ffc928', '#c07a00') +
+    lin('gWing', 1, 0, '#7fd0ff', '#2f7ff0', '#123a9c') + lin('gWing2', 1, .5, '#63b9ff', '#2567d8', '#0d2c78') + rad('gDark', '#6a6570', '#2a262c', '#0c0a0d') +
+    rad('gCat', '#e3f39a', '#a5cc3c', '#567a14') + rad('gHead', '#d98a4a', '#8a4518', '#3c1a07') + rad('gLady', '#ff8a6a', '#dd2a17', '#7c0d06') +
+    lin('gBee', 1, 0, '#c97f12', '#ffc83d', '#b56a08') + lin('gGlass', 1, .6, 'rgba(255,255,255,.85)', 'rgba(205,225,235,.55)') + rad('gAnt', '#c0703e', '#6a3417', '#2a1006') +
+    rad('gShell', '#f3cd92', '#b8783a', '#5a3012') + lin('gSlug', .2, 1, '#e3cda4', '#b2946a', '#7b6243') + '</defs></svg>');
+
+  /* Petal outlines around a centre at (50, 38), pointing up. Each kind: petals per ring, outline, vein lines, rings with their scale. */
+  const KINDS = [
+    { n: 13, d: 'M50 36C45.5 30 44.5 14 47 6 48.5 3.5 49.5 5 50 6.5 50.5 5 51.5 3.5 53 6 55.5 14 54.5 30 50 36z', v: 'M49 31L48.3 9M51 31L51.7 9', rings: [1, .82], eye: 9 },
+    { n: 6, d: 'M50 37C41 33 34 17 39 8 42 3 46 6.5 50 4.5 54 6.5 58 3 61 8 66 17 59 33 50 37z', v: 'M50 33V8M48.5 32Q43 20 43 9M51.5 32Q57 20 57 9M47.5 31Q40 22 39.5 13M52.5 31Q60 22 60.5 13', rings: [1, .66], eye: 7.5 },
+    { n: 10, d: 'M50 37C43 32 41 18 45 9 47 5.5 49 4 50 3 51 4 53 5.5 55 9 59 18 57 32 50 37z', v: 'M50 33V7M48.7 32Q46 20 47 11M51.3 32Q54 20 53 11', rings: [1, .8, .58], eye: 7 }
+  ];
+  const STAR = 'M' + Array.from({ length: 10 }, (_, k) => { const a = Math.PI * k / 5, d = k % 2 ? 10 : 23; return (50 + d * Math.sin(a)).toFixed(1) + ' ' + (38 - d * Math.cos(a)).toFixed(1); }).join('L') + 'z';
+  /* One flower. bug: undefined = closed, -1 = open bonus flower, otherwise the creature's index. */
+  function flower(i, bug, big) {
+    const t = (i * 5 + Math.floor(i / 7) * 3) % 6, deep = TINTS[t][2], K = KINDS[(i * 7 + (i >> 2)) % 3], tilt = (i * 37) % 9 - 4;
+    let h = `<svg viewBox="0 0 100 122" aria-hidden="true"><ellipse cx="53" cy="115" rx="32" ry="4.5" fill="#16351f" opacity=".22"/>` +
+      `<path d="M50 104C41 90 26 80 9 83 15 97 32 109 50 106z" fill="url(#gLeafB)"/><path d="M50 105Q34 92 9 83M38 97l-9 1M31 92.500l-9 0M24 89l-7-1M40 98l-1-8M33 93.500l-2-7" stroke="#a7d98a" stroke-width=".6" fill="none" opacity=".7"/>` +
+      `<path d="M47.8 46Q${47.8 + tilt} 80 47 115H53Q${52.2 + tilt} 80 52.2 46z" fill="url(#gStem)"/>` +
+      `<path d="M50 99C58 76 76 66 95 72 90 90 70 103 50 101z" fill="url(#gLeafA)"/><path d="M50 100Q68 82 95 72M62 90l2-10M69 84l3-9M77 79l4-7M62 90l11 0M70 84l11-1M78 79l9-2" stroke="#c4eca0" stroke-width=".6" fill="none" opacity=".75"/>`;
+    if (bug === undefined) {
+      h += `<g transform="rotate(${tilt * 2} 50 60)"><path d="M50 6C61 12 66 30 60 46H40C34 30 39 12 50 6z" fill="url(#gU${t})"/>` +
+        `<path d="M31 14C42 19 52 34 51 58 38 60 28 50 28 36 28 27 29 20 31 14z" fill="url(#gT${t})"/><path d="M69 14C58 19 48 34 49 58 62 60 72 50 72 36 72 27 71 20 69 14z" fill="url(#gU${t})"/>` +
+        `<path d="M50 13C61 23 65 44 50 59 35 44 39 23 50 13z" fill="url(#gP${t})"/><path d="M50 18V56M46 24Q42 40 48 55M54 24Q58 40 52 55M33 20Q36 40 46 55M67 20Q64 40 54 55" stroke="${deep}" stroke-width=".6" fill="none" opacity=".45"/><path d="M34 22Q31 34 35 45" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".45"/></g>`;
+    } else {
+      const petals = K.rings.map((z, r) => `<g transform="rotate(${r * 180 / K.n} 50 38) translate(50 38) scale(${z}) translate(-50 -38)">${seq(K.n, k => `<g transform="rotate(${f1(k * 360 / K.n + (jit(k + r * 20 + i) - .5) * 6)} 50 38)"><path d="${K.d}" fill="url(#g${k % 2 ? 'P' : 'Q'}${t})" stroke="${deep}" stroke-width=".5" stroke-opacity=".6"/><path d="${K.v}" stroke="${deep}" stroke-width=".45" fill="none" opacity=".4"/></g>`)}</g>`).join('');
+      h += `<g class="petals">${petals}<circle cx="50" cy="38" r="${K.eye + 1.5}" fill="${deep}" opacity=".45"/><circle cx="50" cy="38" r="${K.eye}" fill="url(#gEye)"/><g fill="#8a4d06">${seq(30, k => { const a = k * 2.399, q = K.eye * .92 * Math.sqrt(k / 30); return `<circle cx="${f1(50 + q * Math.cos(a))}" cy="${f1(38 + q * Math.sin(a))}" r=".65"/>`; })}</g></g>`;
+      if (bug < 0) h += `<path d="${STAR}" transform="translate(1.5 2.5)" fill="#3a2500" opacity=".35"/><path class="bug" d="${STAR}" fill="url(#gGold)" stroke="#8f5a00" stroke-width="1.5" stroke-linejoin="round"/>`;
+      if (bug >= 0) {
+        const g = BUGS[bug], z = g.at[2] * (big ? 1 : bug === 1 ? 1.08 : 1.25);
+        h += `<g transform="translate(${g.at[0]} ${g.at[1]}) scale(${z})"><ellipse cx="3" cy="${bug > 3 ? 14 : 4}" rx="${bug === 1 ? 9 : 19}" ry="${bug === 1 ? 24 : bug > 3 ? 3 : 15}" fill="#1a1208" opacity=".2"/><g class="bug">${g.svg}</g></g>`;
+      }
+    }
+    return h + '</svg>';
+  }
+  const bugIcon = k => `<svg viewBox="-32 -32 64 64" aria-hidden="true">${BUGS[k].svg}</svg>`;
+  /* Blades of grass scattered over a w-wide strip from y down to y + h. */
+  const blades = (n, w, y, h, len) => ['#4f8f2f', '#a6d668', '#6fae3e'].map((c, q) => `<path d="${seq(Math.floor(n / 3), k => { const a = jit(k * 3 + q), b = jit(k * 5 + q + 90), l = len * (.6 + b * .7); return `M${f1(a * w)} ${f1(y + jit(k + q * 40 + 300) * h)}q${f1((b - .5) * 4)} ${f1(-l * .6)} ${f1((b - .5) * 9)} ${f1(-l)}`; })}" stroke="${c}" stroke-width="1.3" stroke-linecap="round" fill="none" opacity=".7"/>`).join('');
+  function scene() {
+    const place = [[285, 3, 1.5], [160, 1, 1.9], [30, 0, 1.7], [405, 7, 1.75], [540, 4, 1.45], [668, 9, 1.8]];
+    return `<svg viewBox="0 0 860 300" role="img" aria-label="שדה פרחים עם פרפר, זחל, חיפושית, דבורה, נמלה וחילזון"><circle cx="90" cy="60" r="90" fill="url(#gSun)"/><path d="M-200 170Q90 90 330 160T1060 120V300H-200z" fill="url(#gHill1)"/><path d="M-200 215Q200 130 520 205T1060 185V300H-200z" fill="url(#gHill2)"/><path d="M-200 252Q300 222 1060 250V300H-200z" fill="url(#gHill3)"/>${blades(260, 860, 246, 50, 9)}` +
+      place.map(([x, f, z], k) => `<svg x="${x}" y="${290 - 122 * z}" width="${100 * z}" height="${122 * z}" viewBox="0 0 100 122">${flower(f, k, true)}</svg>`).join('') + '</svg>';
+  }
+
+  /* ---------- sound ---------- */
+  let ac = null, muted = load('mute') === '1';
+  function notes(list, gap, vol = .16, type = 'triangle') {
+    if (muted) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      list.forEach((f, k) => {
+        const t = ac.currentTime + k * gap, o = ac.createOscillator(), g = ac.createGain();
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .24);
+        o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .3);
+      });
+    } catch (e) {}
+  }
+  const muteText = () => { $('mute').textContent = muted ? 'הפעלת צליל' : 'השתקה'; };
+
+  /* Bonus tasks: [task, points]. A harder task gives more points (1 to 7). */
+  const TASKS = [
+    ['למחוא כפיים 5 פעמים', 1], ['לעשות לכולם פרצוף מצחיק', 1],
+    ['לקפוץ 5 פעמים במקום', 2], ['להגיד 3 דברים בצבע ירוק', 2], ['לספור אחורה מ־10 עד 0', 2],
+    ['לעמוד על רגל אחת ולספור עד 10', 3], ['לזמזם כמו דבורה 10 שניות בלי לעצור', 3], ['להגיד שמות של 3 פרחים', 3],
+    ['להגיד 5 מילים שמתחילות באות פ', 4], ['לגעת באצבעות הרגליים 10 פעמים', 4], ['לזחול כמו זחל מצד אחד של החדר לצד השני', 4],
+    ['לשיר בית שלם משיר על פרחים או על חיות', 5], ['לספר בדיחה ולהצחיק מישהו', 5],
+    ['לעמוד על רגל אחת בעיניים עצומות ולספור עד 15', 6], ['להגיד את כל האותיות מ־א עד ת בלי לטעות', 6],
+    ['להגיד את כל האותיות מהסוף להתחלה, מ־ת עד א', 7], ['לעשות 10 קפיצות פיסוק ברצף בלי להפסיק', 7]
+  ];
+  const MIN_BONUS = 20;
+  const points = n => n === 1 ? 'נקודה אחת' : n + ' נקודות';
+
+  /* ---------- rules: pure functions from one state to the next, shared by local and online play ----------
+     field: 70 chars, a creature's index or '*' for a bonus flower. open: 70 chars, '1' = stays open. */
+  function mix(f) { for (let k = f.length - 1; k > 0; k--) { const j = rnd(k + 1); [f[k], f[j]] = [f[j], f[k]]; } return f; }
+  function plant(n) {
+    const each = Math.floor((TOTAL - MIN_BONUS) / n);
+    return mix(Array.from({ length: TOTAL }, (_, k) => k < n * each ? String(k % n) : '*')).join('');
+  }
+  function newGame(players, target, extra) {
+    return Object.assign({ kind: 'flowers', status: 'playing', phase: 'choose', seq: 1 }, extra, {
+      players: players.map(p => ({ cid: p.cid || '', name: p.name, type: p.type, bug: -1, score: 0 })),
+      target, cur: 0, field: plant(players.length), open: '0'.repeat(TOTAL), task: 0, taskAt: 0, last: null
+    });
+  }
+  const copy = s => Object.assign({}, s, { seq: s.seq + 1, last: null, players: s.players.map(p => Object.assign({}, p)) });
+  const freeBugs = s => s.players.map((_, k) => k).filter(k => !s.players.some(p => p.bug === k));
+  function chooseBug(s, k) {
+    if (s.phase !== 'choose' || !freeBugs(s).includes(k)) return null;
+    const n = copy(s);
+    n.players[n.cur].bug = k;
+    const next = n.players.findIndex(p => p.bug < 0);
+    if (next >= 0) n.cur = next; else { n.phase = 'pick'; n.cur = rnd(n.players.length); }
+    return n;
+  }
+  function openFlower(s, i) {
+    if (s.phase !== 'pick' || s.open[i] !== '0') return null;
+    if (s.field[i] === '*') return Object.assign(copy(s), { phase: 'task', task: rnd(TASKS.length), taskAt: i });
+    const bug = Number(s.field[i]), hit = bug === s.players[s.cur].bug;
+    return endTurn(s, i, bug, hit ? 1 : 0);
+  }
+  function endTask(s, ok) { return s.phase === 'task' ? endTurn(s, s.taskAt, -1, ok ? TASKS[s.task][1] : 0) : null; }
+  /* A success keeps the flower open; a miss closes it and shuffles what is inside all closed flowers.
+     When a creature has no closed flower left, a new field grows, so every target can be reached. */
+  function endTurn(s, i, bug, pts) {
+    const n = copy(s), p = n.players[n.cur];
+    let move = '';
+    p.score += pts;
+    if (pts) n.open = s.open.slice(0, i) + '1' + s.open.slice(i + 1);
+    else {
+      const f = [...s.field], at = f.map((_, k) => k).filter(k => s.open[k] === '0'), v = mix(at.map(k => f[k]));
+      at.forEach((k, j) => { f[k] = v[j]; });
+      n.field = f.join(''); move = 'mix';
+    }
+    if (n.players.some(q => ![...n.field].some((c, k) => c === String(q.bug) && n.open[k] === '0'))) { n.field = plant(n.players.length); n.open = '0'.repeat(TOTAL); move = 'new'; }
+    n.last = { i, bug, by: n.cur, pts, move, seq: n.seq };
+    if (p.score >= n.target) n.phase = 'win'; else { n.phase = 'pick'; n.cur = (n.cur + 1) % n.players.length; }
+    return n;
+  }
+  function skipTurn(s) {
+    if (s.phase === 'choose') return chooseBug(s, freeBugs(s)[0]);
+    if (s.phase === 'task') return endTask(s, false);
+    const n = copy(s); n.cur = (n.cur + 1) % n.players.length; return n;
+  }
+
+  /* ---------- showing a state ---------- */
+  let S = null, busy = false, tok = 0, net = null, endPeek = null, cells = [], skipTimer = 0;
+  const me = (() => { let v = load('cid'); if (!/^p[a-z0-9]{4,16}$/.test(v || '')) { v = 'p' + Math.random().toString(36).slice(2, 10); save('cid', v); } return v; })();
+  const mine = () => { const p = S && S.players[S.cur]; return !!p && (net ? p.cid === me : p.type === 'human'); };
+  function screen(id) { for (const k of ['menu', 'choose', 'game', 'win']) $(k).hidden = k !== id; }
+
+  function show(state, animate) {
+    const t = ++tok, last = state.last;
+    clearTimeout(skipTimer);
+    S = state; busy = false; $('peek').hidden = $('task').hidden = true;
+    if (animate && last && last.seq === state.seq && cells.length) {
+      busy = true;
+      peek(state, last).then(() => {
+        if (t !== tok) return;
+        $('peek').hidden = true;
+        return last.move && state.phase !== 'win' ? shuffle(last.move) : null;
+      }).then(() => { if (t === tok) { busy = false; settle(t); } });
+    } else settle(t);
+  }
+
+  /* Every closed flower slides into place from another closed flower's spot. */
+  function shuffle(kind) {
+    $('status').textContent = kind === 'new' ? 'צומח שדה חדש!' : 'הפרחים מתערבבים…';
+    drawGarden(false);
+    const closed = cells.filter((_, i) => S.open[i] === '0'), pos = closed.map(c => [c.offsetLeft, c.offsetTop]), from = mix(pos.slice());
+    notes([330, 392, 349, 440, 392], .1, .08);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) closed.forEach((c, k) => {
+      if (c.animate) c.animate(kind === 'new' ? [{ transform: 'scale(0)' }, { transform: 'none' }] : [{ transform: `translate(${from[k][0] - pos[k][0]}px, ${from[k][1] - pos[k][1]}px)` }, { transform: 'none' }], { duration: 750, easing: 'ease-in-out' });
+    });
+    return wait(850);
+  }
+
+  async function peek(s, l) {
+    const who = s.players[l.by], hit = l.pts > 0, el = $('peek'), g = BUGS[l.bug];
+    const owner = l.bug >= 0 && s.players.find(p => p.bug === l.bug);
+    screen('game');
+    $('garden').classList.remove('mine');
+    cells[l.i].innerHTML = flower(l.i, l.bug);
+    cells[l.i].classList.add('peek');
+    cells[l.i].dataset.k = 'peek';
+    cells[l.i].scrollIntoView({ block: 'nearest' });
+    const r = cells[l.i].getBoundingClientRect();
+    el.className = r.top + r.height / 2 > innerHeight / 2 + 40 ? 'up' : 'down';
+    el.style.setProperty('--c', g ? g.c : '#8a8a7a');
+    el.innerHTML = flower(l.i, l.bug, true) + (l.bug < 0 ? hit ? `<h3>המשימה הצליחה!</h3><p>${points(l.pts)} ל${esc(who.name)}</p>` : `<h3>המשימה לא הצליחה</h3><p>אין נקודות, והפרחים מתערבבים</p>`
+      : hit ? `<h3>${g.name} ${g.where}!</h3><p>נקודה ל${esc(who.name)}</p>`
+      : `<h3>${g.name} ${g.where}</h3><p>זו החיה של ${esc(owner.name)}. הפרחים מתערבבים!</p>`);
+    el.hidden = false;
+    hit ? notes([523, 659, 784, 1047], .09) : notes([440, 330], .13);
+    await Promise.race([wait(who.type === 'computer' ? 1500 : 2000), wait(500).then(() => new Promise(r2 => { endPeek = r2; }))]);
+  }
+
+  function settle(t) {
+    if (S.phase === 'choose') return showChoose(t);
+    if (S.phase === 'win') return showWin();
+    const p = S.players[S.cur], my = mine();
+    screen('game');
+    $('status').textContent = S.phase === 'task' ? 'פרח בונוס!' : net && my ? 'תורך! פתחו פרח' : 'התור של ' + p.name + (my ? ': פתחו פרח' : '');
+    $('scores').innerHTML = S.players.map((q, k) => `<div class="sc${k === S.cur ? ' cur' : ''}" title="${esc(q.name)}: ${BUGS[q.bug].name}">${bugIcon(q.bug)}<span>${esc(q.name)}</span><b>${q.score}</b></div>`).join('');
+    drawGarden(my && S.phase === 'pick');
+    if (S.phase === 'task') showTask(p, my, t);
+    else if (!net && p.type === 'computer') wait(700).then(() => { if (t === tok) commit(openFlower(S, botPick())); });
+    armSkip(t);
+  }
+
+  function showTask(p, my, t) {
+    const [text, pts] = TASKS[S.task], c = cells[S.taskAt];
+    c.innerHTML = flower(S.taskAt, -1); c.classList.add('peek'); c.dataset.k = 'peek';
+    $('taskPic').innerHTML = flower(S.taskAt, -1, true);
+    $('taskWho').textContent = 'משימת בונוס ל' + p.name;
+    $('taskText').textContent = text;
+    $('taskLevel').textContent = 'קושי ' + '★'.repeat(pts) + '☆'.repeat(7 - pts) + ' · ' + points(pts);
+    $('taskBtns').hidden = !my; $('taskWait').hidden = my;
+    $('taskWait').textContent = p.type === 'computer' ? 'המחשב מנסה…' : 'ממתינים לסיום המשימה…';
+    $('task').hidden = false;
+    c.scrollIntoView({ block: 'center' });
+    notes([523, 784, 1047], .1);
+    /* A computer player is less likely to manage a harder task. */
+    if (!net && p.type === 'computer') wait(2600).then(() => { if (t === tok) commit(endTask(S, Math.random() < 1 - pts * .07)); });
+  }
+
+  function drawGarden(my) {
+    const el = $('garden');
+    el.classList.toggle('mine', my);
+    if (!cells.length) {
+      el.innerHTML = Array.from({ length: TOTAL }, (_, i) => `<button type="button" class="fl" data-i="${i}"></button>`).join('');
+      cells = [...el.children];
+    }
+    cells.forEach((c, i) => {
+      const open = S.open[i] === '1', bug = !open ? undefined : S.field[i] === '*' ? -1 : Number(S.field[i]), k = String(bug);
+      c.disabled = open;
+      if (c.dataset.k === k) return;
+      c.dataset.k = k;
+      c.className = 'fl' + (open ? ' done' : '');
+      c.style.setProperty('--c', bug >= 0 ? BUGS[bug].c : '#e0a100');
+      c.setAttribute('aria-label', 'פרח ' + (i + 1) + (open ? bug < 0 ? ', בונוס' : ', ' + BUGS[bug].name : ', סגור'));
+      c.innerHTML = flower(i, bug);
+    });
+  }
+
+  function showChoose(t) {
+    const p = S.players[S.cur], my = mine(), free = freeBugs(S);
+    screen('choose');
+    $('chooseTitle').textContent = net && my ? 'איזו חיה תהיה שלך?' : my ? p.name + ', איזו חיה תהיה שלך?' : p.name + ' בבחירת חיה…';
+    $('tiles').innerHTML = S.players.map((_, k) => {
+      const o = S.players.find(q => q.bug === k), g = BUGS[k];
+      return `<button type="button" class="tile" data-k="${k}" style="--c:${g.c}"${my && free.includes(k) ? '' : ' disabled'}>${flower(k * 2 + 1, k, true)}<strong>${g.name}</strong><span>${o ? 'של ' + esc(o.name) : g.where}</span></button>`;
+    }).join('');
+    if (!net && p.type === 'computer') wait(800).then(() => { if (t === tok) commit(chooseBug(S, free[rnd(free.length)])); });
+    armSkip(t, 'choose');
+  }
+
+  function showWin() {
+    const w = S.players[S.cur];
+    screen('win');
+    scrollTo(0, 0);
+    $('winTitle').textContent = 'ניצחון ל' + w.name + '!';
+    $('winPic').innerHTML = flower(3, w.bug, true);
+    $('rank').innerHTML = S.players.slice().sort((a, b) => b.score - a.score).map(q => `<li>${bugIcon(q.bug)}<span>${esc(q.name)}</span><b>${q.score}</b></li>`).join('');
+    $('again').hidden = !!net && net.host !== me;
+    notes([523, 659, 784, 1047, 784, 1047, 1319], .13, .2);
+  }
+
+  /* Contents are reshuffled after every miss, so a computer player simply picks any closed flower. */
+  function botPick() { const closed = cells.map((_, i) => i).filter(i => S.open[i] === '0'); return closed[rnd(closed.length)]; }
+
+  function commit(next) {
+    if (!next) return;
+    if (net) sendNet(next); else show(next, true);
+  }
+
+  /* ---------- menu ---------- */
+  let conf = null;
+  try { conf = JSON.parse(load('setup2')); } catch (e) {}
+  if (!conf || !Array.isArray(conf.p) || conf.p.length !== MAXP) conf = { count: 2, target: '30', p: Array.from({ length: MAXP }, (_, k) => ({ name: k ? k > 1 ? 'מחשב ' + k : 'מחשב' : 'שחקן 1', type: k ? 'computer' : 'human' })) };
+  function rows() {
+    $('rows').innerHTML = conf.p.slice(0, conf.count).map((p, k) => `<div class="prow"><input id="name${k}" data-k="${k}" maxlength="12" autocomplete="off" aria-label="שם שחקן ${k + 1}" value="${esc(p.name)}"><select id="type${k}" data-k="${k}" aria-label="סוג שחקן ${k + 1}"><option value="human">אדם</option><option value="computer"${p.type === 'computer' ? ' selected' : ''}>מחשב</option></select></div>`).join('');
+  }
+  const keep = () => save('setup2', JSON.stringify(conf));
+  $('rows').addEventListener('input', e => {
+    const k = Number(e.target.dataset.k), p = conf.p[k];
+    if (e.target.tagName === 'INPUT') p.name = e.target.value;
+    else {
+      p.type = e.target.value;
+      if (/^(מחשב|שחקן)( \d)?$/.test(p.name.trim())) { p.name = p.type === 'human' ? 'שחקן ' + (k + 1) : k > 1 ? 'מחשב ' + k : 'מחשב'; $('name' + k).value = p.name; }
+    }
+    keep();
+  });
+  $('count').addEventListener('change', e => { conf.count = Number(e.target.value); rows(); keep(); });
+  $('target').addEventListener('change', e => { conf.target = e.target.value; keep(); });
+  function startLocal() {
+    const ps = conf.p.slice(0, conf.count).map((p, k) => ({ name: p.name.trim() || 'שחקן ' + (k + 1), type: p.type }));
+    /* People choose their creature before the computers do. */
+    ps.sort((a, b) => (a.type === 'computer') - (b.type === 'computer'));
+    cells = [];
+    scrollTo(0, 0);
+    show(newGame(ps, Number(conf.target)), false);
+  }
+  function toMenu() { tok++; clearTimeout(skipTimer); S = null; cells = []; busy = false; $('peek').hidden = $('task').hidden = true; screen('menu'); scrollTo(0, 0); }
+
+  /* ---------- online rooms (Firebase Realtime Database, same project as the pompom game) ----------
+     rooms/<code>/game holds the whole state, rooms/<code>/seats/<cid> one entry per player in the lobby. */
+  let db = null;
+  const err = t => { $('netErr').textContent = t || ''; };
+  const limit = p => Promise.race([p, wait(8000).then(() => { throw new Error('timeout'); })]);
+  const why = e => /permission/i.test(String(e && (e.code || e.message))) ? 'השרת סירב לבקשה.' : 'בדקו את החיבור לאינטרנט ונסו שוב.';
+  function initNet() {
+    try {
+      if (!window.firebase || !window.FIREBASE_CONFIG) throw 0;
+      firebase.initializeApp(window.FIREBASE_CONFIG);
+      db = firebase.database();
+    } catch (e) { $('netNote').textContent = 'משחק ברשת לא זמין כאן כרגע. אפשר לשחק על מכשיר אחד.'; return; }
+    $('netNote').textContent = 'כל אחד מהטלפון שלו. אחד פותח חדר, והשאר מצטרפים עם הקוד.';
+    $('netForm').hidden = false;
+    $('myName').value = load('name') || '';
+    showResume();
+  }
+  function showResume() { const c = load('room'); $('resume').hidden = !c; $('resume').textContent = 'חזרה לחדר ' + c; }
+  const room = c => db.ref('rooms/' + c);
+  function takeName() { const n = $('myName').value.trim().slice(0, 12); if (!n) { err('כתבו קודם שם.'); return ''; } save('name', n); err(); return n; }
+
+  async function createRoom() {
+    const name = takeName(); if (!name) return;
+    $('create').disabled = true;
+    try {
+      const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code, taken = true;
+      while (taken) { code = Array.from({ length: 4 }, () => abc[rnd(abc.length)]).join(''); taken = (await limit(room(code).child('game').get())).exists(); }
+      await limit(room(code).child('game').set({ kind: 'flowers', status: 'lobby', host: me, created: Date.now(), seq: 0 }));
+      await limit(room(code).child('seats/' + me).set({ name, at: Date.now() }));
+      enter(code);
+    } catch (e) { err('לא הצלחתי לפתוח חדר. ' + why(e)); }
+    $('create').disabled = false;
+  }
+  async function joinRoom(raw) {
+    const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 4) { err('בקוד חדר יש 4 תווים.'); return; }
+    err();
+    try {
+      const g = (await limit(room(code).child('game').get())).val();
+      if (!g) { err('לא מצאתי חדר עם הקוד ' + code + '.'); if (load('room') === code) { save('room', null); showResume(); } return; }
+      if (g.kind !== 'flowers') { err('הקוד הזה שייך למשחק אחר.'); return; }
+      if (g.status === 'lobby') {
+        const name = takeName(); if (!name) return;
+        const seat = (await limit(room(code).child('seats/' + me).get())).val();
+        await limit(room(code).child('seats/' + me).set({ name, at: seat && seat.at || Date.now() }));
+      } else if (!(g.players || []).some(p => p.cid === me)) { err('המשחק בחדר הזה כבר התחיל.'); return; }
+      enter(code);
+    } catch (e) { err('לא הצלחתי להצטרף. ' + why(e)); }
+  }
+  function enter(code) {
+    drop();
+    save('room', code);
+    const o = net = { code, host: '', seats: [], seq: null, game: null }, g = room(code).child('game'), s = room(code).child('seats');
+    const lost = () => { if (net === o) { quit(true); err('החיבור לחדר נותק. אפשר לחזור אליו עם הקוד.'); } };
+    const onG = g.on('value', x => { if (net === o) netState(o, x.val()); }, lost);
+    const onS = s.on('value', x => { if (net !== o) return; const v = x.val() || {}; o.seats = Object.keys(v).map(cid => ({ cid, name: String(v[cid].name || '').slice(0, 12) || 'שחקן', at: Number(v[cid].at) || 0 })).sort((a, b) => a.at - b.at); lobby(); }, lost);
+    o.off = () => { g.off('value', onG); s.off('value', onS); };
+    lobbyView(true); lobby();
+  }
+  function drop() { if (net) net.off(); net = null; }
+  function lobbyView(on) { $('lobby').hidden = !on; $('local').hidden = on; $('onlineBox').hidden = on; }
+  function lobby() {
+    if (!net) return;
+    const host = net.host === me, n = net.seats.length;
+    $('lobbyCode').textContent = net.code;
+    $('seats').innerHTML = net.seats.map((s, k) => `<li>${esc(s.name)}${s.cid === me ? ' (אני)' : ''}${k >= MAXP ? ' (אין מקום)' : ''}</li>`).join('');
+    $('netStart').hidden = $('netTargetRow').hidden = !host;
+    $('netStart').disabled = n < 2;
+    $('lobbyMsg').textContent = !net.host ? 'מתחבר…' : host ? n < 2 ? 'מחכים לעוד שחקן אחד לפחות.' : 'אפשר להתחיל.' : 'מחכים שמי שפתח את החדר יתחיל.';
+  }
+  /* Room data is written by other people's browsers, so check it before use. */
+  function valid(g) {
+    const n = Array.isArray(g.players) ? g.players.length : 0;
+    if (n < 2 || n > MAXP || !/^[0-5*]{70}$/.test(g.field) || !/^[01]{70}$/.test(g.open) || !['choose', 'pick', 'task', 'win'].includes(g.phase)) return null;
+    const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0));
+    const players = g.players.map(p => ({ cid: String(p && p.cid || ''), name: String(p && p.name || 'שחקן').slice(0, 12), type: 'human', bug: int(p && p.bug, -1, n - 1), score: int(p && p.score, 0, 999) }));
+    if (g.phase !== 'choose' && new Set(players.map(p => p.bug)).size !== n || g.phase !== 'choose' && players.some(p => p.bug < 0)) return null;
+    if ([...g.field].some(c => c !== '*' && Number(c) >= n)) return null;
+    const l = g.last;
+    return { kind: 'flowers', status: String(g.status), host: String(g.host || ''), created: Number(g.created) || 0, phase: g.phase, seq: int(g.seq, 0, 1e9), players, target: int(g.target, 1, TOTAL), cur: int(g.cur, 0, n - 1), field: g.field, open: g.open, task: int(g.task, 0, TASKS.length - 1), taskAt: int(g.taskAt, 0, TOTAL - 1),
+      last: l ? { i: int(l.i, 0, TOTAL - 1), bug: int(l.bug, -1, n - 1), by: int(l.by, 0, n - 1), pts: int(l.pts, 0, 7), move: l.move === 'mix' || l.move === 'new' ? l.move : '', seq: int(l.seq, 0, 1e9) } : null };
+  }
+  function netState(o, raw) {
+    if (!raw) { quit(true); save('room', null); showResume(); err('החדר כבר לא קיים.'); return; }
+    o.host = String(raw.host || ''); o.raw = raw;
+    if (raw.status === 'lobby') { lobby(); return; }
+    const g = valid(raw);
+    if (!g || !g.players.some(p => p.cid === me)) { quit(true); err('אי אפשר להיכנס למשחק בחדר הזה.'); return; }
+    if (g.seq === o.seq) return;
+    const animate = o.seq !== null && g.seq === o.seq + 1;
+    if (g.phase === 'choose') cells = [];
+    o.seq = g.seq;
+    show(g, animate);
+  }
+  /* A move is saved only if nobody moved first. */
+  function sendNet(next) {
+    const o = net, from = next.seq - 1;
+    busy = true;
+    room(o.code).child('game').transaction(now => now === null ? now : now.seq === from ? next : undefined)
+      .then(r => { if (net === o && !r.committed && o.seq === from) { busy = false; } })
+      .catch(e => { if (net === o) { busy = false; $('status').textContent = $('chooseTitle').textContent = 'המהלך לא נשמר. ' + why(e); } });
+  }
+  function hostStart() {
+    const ps = net.seats.slice(0, MAXP).map(s => ({ cid: s.cid, name: s.name, type: 'human' }));
+    if (ps.length < 2) return;
+    const seq = (Number(net.raw && net.raw.seq) || 0) + 1;
+    limit(room(net.code).child('game').set(newGame(ps, Number($('netTarget').value), { host: me, created: Date.now(), seq })))
+      .catch(e => { $('lobbyMsg').textContent = 'לא הצלחתי להתחיל. ' + why(e); });
+  }
+  function quit(keepRoom) {
+    const o = net;
+    if (o) {
+      if (!keepRoom) { if (o.raw && o.raw.status === 'lobby') room(o.code).child('seats/' + me).remove().catch(() => {}); save('room', o.raw && o.raw.status === 'lobby' ? null : o.code); }
+      drop(); lobbyView(false); showResume();
+    }
+    toMenu();
+  }
+  /* If someone leaves in the middle, the host can pass their turn after 20 seconds. */
+  function armSkip(t, choose) {
+    $('skip').hidden = true;
+    if (!net || net.host !== me || mine()) return;
+    skipTimer = setTimeout(() => { if (t !== tok) return; if (choose) $('chooseTitle').insertAdjacentHTML('beforeend', ' <button type="button" id="skipChoose">בחירה במקומו</button>'); else $('skip').hidden = false; }, 20000);
+  }
+
+  /* ---------- events ---------- */
+  $('start').addEventListener('click', startLocal);
+  $('again').addEventListener('click', () => { if (net) hostStart(); else startLocal(); });
+  document.querySelectorAll('.quit').forEach(b => b.addEventListener('click', () => quit(false)));
+  $('leave').addEventListener('click', () => quit(false));
+  $('garden').addEventListener('click', e => {
+    const b = e.target.closest('.fl');
+    if (b && !b.disabled && !busy && S && S.phase === 'pick' && mine()) commit(openFlower(S, Number(b.dataset.i)));
+  });
+  $('tiles').addEventListener('click', e => { const b = e.target.closest('.tile'); if (b && !b.disabled && !busy && mine()) commit(chooseBug(S, Number(b.dataset.k))); });
+  $('peek').addEventListener('click', () => { if (endPeek) endPeek(); });
+  $('taskYes').addEventListener('click', () => { if (!busy && S && mine()) commit(endTask(S, true)); });
+  $('taskNo').addEventListener('click', () => { if (!busy && S && mine()) commit(endTask(S, false)); });
+  $('skip').addEventListener('click', () => { if (!busy) commit(skipTurn(S)); });
+  $('chooseTitle').addEventListener('click', e => { if (e.target.id === 'skipChoose' && !busy) commit(skipTurn(S)); });
+  $('mute').addEventListener('click', () => { muted = !muted; save('mute', muted ? '1' : '0'); muteText(); notes([660], 0); });
+  $('create').addEventListener('click', createRoom);
+  $('join').addEventListener('click', () => joinRoom($('code').value));
+  $('code').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(e.target.value); });
+  $('resume').addEventListener('click', () => joinRoom(load('room')));
+  /* The room link ends with #CODE, which fills in the code for whoever opens it. */
+  $('share').addEventListener('click', async () => {
+    const url = location.href.split('#')[0] + '#' + net.code, text = 'בואו לשחק איתי במשחק הפרחים! קוד החדר: ' + net.code;
+    try {
+      if (navigator.share) await navigator.share({ title: 'משחק הפרחים', text, url });
+      else { await navigator.clipboard.writeText(text + ' ' + url); $('lobbyMsg').textContent = 'הקישור הועתק. אפשר להדביק אותו בהודעה.'; }
+    } catch (e) { if (e.name !== 'AbortError') $('lobbyMsg').textContent = 'הקישור לחדר: ' + url; }
+  });
+  function fromLink() {
+    const c = location.hash.slice(1).toUpperCase();
+    if (!db || net || S || !/^[A-Z0-9]{4}$/.test(c)) return;
+    $('code').value = c;
+    $('netNote').textContent = 'הזמינו אותך לחדר ' + c + '. כתבו שם ולחצו על הצטרפות.';
+    $('onlineBox').scrollIntoView({ block: 'start' });
+  }
+  addEventListener('hashchange', fromLink);
+  $('netStart').addEventListener('click', hostStart);
+
+  $('scene').innerHTML = scene();
+  $('game').style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260">${blades(330, 252, 14, 240, 11)}</svg>`)}")`;
+  $('count').value = conf.count; $('target').value = conf.target;
+  rows(); muteText(); initNet(); fromLink();
+}
+</script>
+</body>
+</html>
