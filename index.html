@@ -27,9 +27,9 @@
     --on-accent: #ffffff;
     --cell-b: #d2d9ea;
     --fin: #ffd978;
-    --cup: #6b7a99;
-    --cup-hi: #8e9bb8;
-    --cup-edge: #4c5878;
+    --cup: #5876b4;
+    --cup-hi: #a9c0ec;
+    --cup-edge: #2c4278;
     --c-red: #dc3f45;
     --c-blue: #3a7de8;
     --c-green: #2b9d4c;
@@ -50,9 +50,9 @@
       --on-accent: #0e1320;
       --cell-b: #273252;
       --fin: #6e5410;
-      --cup: #8794b3;
-      --cup-hi: #a9b4cc;
-      --cup-edge: #5f6c8c;
+      --cup: #6483c4;
+      --cup-hi: #b6cbf4;
+      --cup-edge: #33497f;
       --snake: #3f7d45;
       --snake-edge: #1b4123;
       --scale-a: #20402a;
@@ -111,7 +111,7 @@
   #status { font-weight: 700; font-size: 1.1rem; flex: 1 1 260px; }
   .cups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .cup { min-height: 104px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; position: relative; }
-  .cup.closed svg { width: 56%; max-width: 64px; height: auto; }
+  .cup.closed svg { width: 90%; max-width: 76px; height: auto; }
   button.cup.closed:hover { border-color: var(--accent); }
   .clabel { font-size: 0.8rem; color: var(--muted); }
   .cup.open { justify-content: flex-start; }
@@ -168,6 +168,17 @@
 </style>
 </head>
 <body>
+<svg id="cupDefs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="cupBody"><stop offset="0" stop-color="var(--cup-edge)"/><stop offset=".2" stop-color="var(--cup)"/><stop offset=".34" stop-color="var(--cup-hi)"/><stop offset=".56" stop-color="var(--cup)"/><stop offset=".88" stop-color="var(--cup-edge)"/><stop offset="1" stop-color="var(--cup)"/></linearGradient>
+  <linearGradient id="cupFall" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".24"/></linearGradient>
+  <linearGradient id="cupGloss" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".6" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity=".08"/></linearGradient>
+  <linearGradient id="cupRim" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="92" y2="0"><stop offset="0" stop-color="var(--cup-edge)"/><stop offset=".28" stop-color="var(--cup-hi)"/><stop offset=".6" stop-color="var(--cup)"/><stop offset="1" stop-color="var(--cup-edge)"/></linearGradient>
+  <linearGradient id="cupRimHi" gradientUnits="userSpaceOnUse" x1="12" y1="0" x2="88" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".25" stop-color="#fff" stop-opacity=".9"/><stop offset=".6" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient>
+  <linearGradient id="cupTop" x2="1" y2=".3"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="var(--cup-hi)"/><stop offset="1" stop-color="var(--cup)"/></linearGradient>
+  <linearGradient id="cupWell" x2=".3" y2="1"><stop offset="0" stop-color="var(--cup-edge)"/><stop offset="1" stop-color="var(--cup-hi)"/></linearGradient>
+  <radialGradient id="cupShadow"><stop offset=".55" stop-color="#000" stop-opacity=".42"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+</defs></svg>
+
 <div class="wrap">
   <header>
     <h1>מירוץ פונפונים</h1>
@@ -286,7 +297,24 @@
     ['להגיד את כל האותיות מהסוף להתחלה, מ־ת עד א', 7], ['לעשות 10 קפיצות פיסוק ברצף בלי להפסיק', 7]
   ];
   var task = null; /* { t: text, n: steps } while a gift task is open */
-  var CUP_SVG = '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M19 8h22l11 42H8z" fill="var(--cup)"/><path d="M19 8h22l1.5 6h-25z" fill="var(--cup-hi)"/><rect x="6" y="50" width="48" height="5" rx="2.5" fill="var(--cup-edge)"/></svg>';
+  /* An upside-down plastic cup: floor shadow, body, moulded rings, glossy streaks, rolled rim, recessed base. Gradients are in #cupDefs. */
+  function cupRing(y) {
+    var rx = 25 + 13 * (y - 16) / 70, ry = rx * 0.25;
+    function arc(yy) { return 'M' + (50 - rx).toFixed(1) + ' ' + yy + 'A' + rx.toFixed(1) + ' ' + ry.toFixed(1) + ' 0 0 0 ' + (50 + rx).toFixed(1) + ' ' + yy; }
+    return '<path d="' + arc(y) + '" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.3"/>' +
+      '<path d="' + arc(y + 1.4) + '" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1"/>';
+  }
+  var CUP_SVG = '<svg viewBox="0 0 100 106" aria-hidden="true">' +
+    '<ellipse cx="53" cy="93" rx="47" ry="12" fill="url(#cupShadow)"/>' +
+    '<path d="M25 16A25 6.5 0 0 1 75 16L88 86A38 9.5 0 0 1 12 86Z" fill="url(#cupBody)"/>' +
+    '<path d="M25 16A25 6.5 0 0 1 75 16L88 86A38 9.5 0 0 1 12 86Z" fill="url(#cupFall)"/>' +
+    cupRing(27) + cupRing(32) + cupRing(70) +
+    '<path d="M33.5 25.5L38.5 26.5L32.5 89L23.5 87Z" fill="url(#cupGloss)"/>' +
+    '<path d="M70 25L72 24.5L82 85.5L79 86.5Z" fill="#fff" opacity=".16"/>' +
+    '<path d="M11 86A39 10 0 0 0 89 86" fill="none" stroke="url(#cupRim)" stroke-width="6" stroke-linecap="round"/>' +
+    '<path d="M12 85A38 9.6 0 0 0 88 85" fill="none" stroke="url(#cupRimHi)" stroke-width="1.5" stroke-linecap="round"/>' +
+    '<ellipse cx="50" cy="16" rx="25" ry="6.5" fill="url(#cupTop)"/>' +
+    '<ellipse cx="50" cy="16.4" rx="21" ry="4.9" fill="url(#cupWell)"/></svg>';
 
   var mq = window.matchMedia('(min-width: 720px)');
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
