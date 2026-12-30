@@ -79,7 +79,7 @@
   .petals { transform-box: fill-box; transform-origin: center; }
   #peek .petals { animation: bloom .45s ease-out both; }
   #peek .bug { animation: pop .35s .35s ease-out both; }
-  @keyframes bloom { from { transform: scale(.25); } }
+  @keyframes bloom { from { transform: scale(.8); opacity: 0; } }
   @keyframes pop { from { opacity: 0; } }
 
   #choose, #win { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; display: grid; gap: 16px; text-align: center; }
@@ -249,42 +249,24 @@
     { name: 'נמלה', where: 'מתחת לפרח', c: '#5a3420', at: [48, 102, 1], svg: ant() },
     { name: 'חילזון', where: 'מתחת לפרח', c: '#b0763a', at: [50, 100, 1], svg: snail() }
   ];
-  /* Petal colours: [light, main, deep] */
-  const TINTS = [['#ff9a86', '#e23a2c', '#8e1512'], ['#ffd0e6', '#ee6fae', '#a82b6c'], ['#ffffff', '#f6eedb', '#cbb68c'], ['#ffd98a', '#f79a1c', '#b65300'], ['#c3ccff', '#6f83e6', '#34449e'], ['#e9c3f8', '#b066d6', '#662a8c']];
   const stops = (...c) => c.map((x, k) => `<stop offset="${f1(k / (c.length - 1) * 100)}%" stop-color="${x}"/>`).join('');
   const lin = (id, x2, y2, ...c) => `<linearGradient id="${id}" x2="${x2}" y2="${y2}">${stops(...c)}</linearGradient>`;
   const rad = (id, ...c) => `<radialGradient id="${id}" cx=".36" cy=".28" r=".8">${stops(...c)}</radialGradient>`;
   document.body.insertAdjacentHTML('afterbegin', '<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>' +
-    TINTS.map(([a, b, d], k) => lin('gP' + k, 0, 1, a, b, b, d) + lin('gQ' + k, 0, 1, b, b, d) + lin('gT' + k, 1, .6, a, b, d) + lin('gU' + k, 1, .8, b, d)).join('') +
-    lin('gStem', 1, 0, '#8fc765', '#4d8f3c', '#275a27') + lin('gLeafA', .6, 1, '#8ccc62', '#3f8a3a', '#1f5a2a') + lin('gLeafB', .3, 1, '#6db653', '#2f7534', '#184a24') +
     '<radialGradient id="gSun"><stop offset="0" stop-color="#fffbe0"/><stop offset=".3" stop-color="#fff0a6"/><stop offset="1" stop-color="#fff0a6" stop-opacity="0"/></radialGradient>' + lin('gHill1', 0, 1, '#b9d9b4', '#9ccb8c') + lin('gHill2', 0, 1, '#9fcf76', '#7fb955') + lin('gHill3', 0, .8, '#8cc653', '#78b243') +
-    rad('gEye', '#ffe883', '#f2b01e', '#9a5a08') + lin('gGold', .6, 1, '#fff3a8', '#ffc928', '#c07a00') +
+    lin('gGold', .6, 1, '#fff3a8', '#ffc928', '#c07a00') +
     lin('gWing', 1, 0, '#7fd0ff', '#2f7ff0', '#123a9c') + lin('gWing2', 1, .5, '#63b9ff', '#2567d8', '#0d2c78') + rad('gDark', '#6a6570', '#2a262c', '#0c0a0d') +
     rad('gCat', '#e3f39a', '#a5cc3c', '#567a14') + rad('gHead', '#d98a4a', '#8a4518', '#3c1a07') + rad('gLady', '#ff8a6a', '#dd2a17', '#7c0d06') +
     lin('gBee', 1, 0, '#c97f12', '#ffc83d', '#b56a08') + lin('gGlass', 1, .6, 'rgba(255,255,255,.85)', 'rgba(205,225,235,.55)') + rad('gAnt', '#c0703e', '#6a3417', '#2a1006') +
     rad('gShell', '#f3cd92', '#b8783a', '#5a3012') + lin('gSlug', .2, 1, '#e3cda4', '#b2946a', '#7b6243') + '</defs></svg>');
 
-  /* Petal outlines around a centre at (50, 38), pointing up. Each kind: petals per ring, outline, vein lines, rings with their scale. */
-  const KINDS = [
-    { n: 13, d: 'M50 36C45.5 30 44.5 14 47 6 48.5 3.5 49.5 5 50 6.5 50.5 5 51.5 3.5 53 6 55.5 14 54.5 30 50 36z', v: 'M49 31L48.3 9M51 31L51.7 9', rings: [1, .82], eye: 9 },
-    { n: 6, d: 'M50 37C41 33 34 17 39 8 42 3 46 6.5 50 4.5 54 6.5 58 3 61 8 66 17 59 33 50 37z', v: 'M50 33V8M48.5 32Q43 20 43 9M51.5 32Q57 20 57 9M47.5 31Q40 22 39.5 13M52.5 31Q60 22 60.5 13', rings: [1, .66], eye: 7.5 },
-    { n: 10, d: 'M50 37C43 32 41 18 45 9 47 5.5 49 4 50 3 51 4 53 5.5 55 9 59 18 57 32 50 37z', v: 'M50 33V7M48.7 32Q46 20 47 11M51.3 32Q54 20 53 11', rings: [1, .8, .58], eye: 7 }
-  ];
   const STAR = 'M' + Array.from({ length: 10 }, (_, k) => { const a = Math.PI * k / 5, d = k % 2 ? 10 : 23; return (50 + d * Math.sin(a)).toFixed(1) + ' ' + (38 - d * Math.cos(a)).toFixed(1); }).join('L') + 'z';
-  /* One flower. bug: undefined = closed, -1 = open bonus flower, otherwise the creature's index. */
+  /* One flower: a picture from img/ (t<colour>-<kind> closed, o<colour>-<kind> open, rendered by tools/flowers.py) with the creature drawn over it.
+     bug: undefined = closed, -1 = open bonus flower, otherwise the creature's index. */
+  const picture = (i, open) => `img/${open ? 'o' : 't'}${(i * 5 + Math.floor(i / 7) * 3) % 6}-${(i * 7 + (i >> 2)) % (open ? 3 : 2)}.webp`;
   function flower(i, bug, big) {
-    const t = (i * 5 + Math.floor(i / 7) * 3) % 6, deep = TINTS[t][2], K = KINDS[(i * 7 + (i >> 2)) % 3], tilt = (i * 37) % 9 - 4;
-    let h = `<svg viewBox="0 0 100 122" aria-hidden="true"><ellipse cx="53" cy="115" rx="32" ry="4.5" fill="#16351f" opacity=".22"/>` +
-      `<path d="M50 104C41 90 26 80 9 83 15 97 32 109 50 106z" fill="url(#gLeafB)"/><path d="M50 105Q34 92 9 83M38 97l-9 1M31 92.500l-9 0M24 89l-7-1M40 98l-1-8M33 93.500l-2-7" stroke="#a7d98a" stroke-width=".6" fill="none" opacity=".7"/>` +
-      `<path d="M47.8 46Q${47.8 + tilt} 80 47 115H53Q${52.2 + tilt} 80 52.2 46z" fill="url(#gStem)"/>` +
-      `<path d="M50 99C58 76 76 66 95 72 90 90 70 103 50 101z" fill="url(#gLeafA)"/><path d="M50 100Q68 82 95 72M62 90l2-10M69 84l3-9M77 79l4-7M62 90l11 0M70 84l11-1M78 79l9-2" stroke="#c4eca0" stroke-width=".6" fill="none" opacity=".75"/>`;
-    if (bug === undefined) {
-      h += `<g transform="rotate(${tilt * 2} 50 60)"><path d="M50 6C61 12 66 30 60 46H40C34 30 39 12 50 6z" fill="url(#gU${t})"/>` +
-        `<path d="M31 14C42 19 52 34 51 58 38 60 28 50 28 36 28 27 29 20 31 14z" fill="url(#gT${t})"/><path d="M69 14C58 19 48 34 49 58 62 60 72 50 72 36 72 27 71 20 69 14z" fill="url(#gU${t})"/>` +
-        `<path d="M50 13C61 23 65 44 50 59 35 44 39 23 50 13z" fill="url(#gP${t})"/><path d="M50 18V56M46 24Q42 40 48 55M54 24Q58 40 52 55M33 20Q36 40 46 55M67 20Q64 40 54 55" stroke="${deep}" stroke-width=".6" fill="none" opacity=".45"/><path d="M34 22Q31 34 35 45" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".45"/></g>`;
-    } else {
-      const petals = K.rings.map((z, r) => `<g transform="rotate(${r * 180 / K.n} 50 38) translate(50 38) scale(${z}) translate(-50 -38)">${seq(K.n, k => `<g transform="rotate(${f1(k * 360 / K.n + (jit(k + r * 20 + i) - .5) * 6)} 50 38)"><path d="${K.d}" fill="url(#g${k % 2 ? 'P' : 'Q'}${t})" stroke="${deep}" stroke-width=".5" stroke-opacity=".6"/><path d="${K.v}" stroke="${deep}" stroke-width=".45" fill="none" opacity=".4"/></g>`)}</g>`).join('');
-      h += `<g class="petals">${petals}<circle cx="50" cy="38" r="${K.eye + 1.5}" fill="${deep}" opacity=".45"/><circle cx="50" cy="38" r="${K.eye}" fill="url(#gEye)"/><g fill="#8a4d06">${seq(30, k => { const a = k * 2.399, q = K.eye * .92 * Math.sqrt(k / 30); return `<circle cx="${f1(50 + q * Math.cos(a))}" cy="${f1(38 + q * Math.sin(a))}" r=".65"/>`; })}</g></g>`;
+    let h = `<svg viewBox="0 0 100 122" aria-hidden="true"><ellipse cx="54" cy="115" rx="30" ry="4" fill="#16351f" opacity=".28"/><image class="petals" href="${picture(i, bug !== undefined)}" width="100" height="122"/>`;
+    if (bug !== undefined) {
       if (bug < 0) h += `<path d="${STAR}" transform="translate(1.5 2.5)" fill="#3a2500" opacity=".35"/><path class="bug" d="${STAR}" fill="url(#gGold)" stroke="#8f5a00" stroke-width="1.5" stroke-linejoin="round"/>`;
       if (bug >= 0) {
         const g = BUGS[bug], z = g.at[2] * (big ? 1 : bug === 1 ? 1.08 : 1.25);
@@ -708,6 +690,8 @@
   addEventListener('hashchange', fromLink);
   $('netStart').addEventListener('click', hostStart);
 
+  /* Fetch every flower picture early, so that a flower opens without a delay. */
+  const preload = Array.from({ length: 30 }, (_, k) => { const im = new Image(); im.src = `img/${k < 12 ? `t${k % 6}-${k < 6 ? 0 : 1}` : `o${k % 6}-${Math.floor(k / 6) - 2}`}.webp`; return im; });
   $('scene').innerHTML = scene();
   $('game').style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260">${blades(330, 252, 14, 240, 11)}</svg>`)}")`;
   $('count').value = conf.count; $('target').value = conf.target;
